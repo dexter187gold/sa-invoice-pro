@@ -1,4 +1,4 @@
-# SA Invoice Pro 6.75.0 — Deeper WhatsApp inbound replies
+# SA Invoice Pro 6.76.0 — Expanded WhatsApp inbound packs
 
 **Invoicing, quotes, job cards, and WhatsApp-ready follow-ups for South African workshops and SMEs.**
 
@@ -21,7 +21,7 @@ Offline-first PWA. Same workspace on **Web**, **Android**, and **Windows**.
 - License activation, device limits, owner gating
 - Client portal link + PIN path
 - Document studio (IT templates) + vertical catalog packs
-- WhatsApp desk / inbound reply packs (expanding)
+- WhatsApp desk / inbound reply packs (software, warranty, network, accessories added)
 
 ## Honest release status
 
