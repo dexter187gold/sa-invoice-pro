@@ -166,6 +166,42 @@ export function suggestInboundReplies({ message = '', client = {}, company = {},
     })
   }
 
+  // Software / virus / slow / hang / apps
+  if (/virus|malware|slow|hang|freeze|software|app crash|update fail|icloud|google account|bloatware|adware/.test(text)) {
+    replies.push({
+      label: 'Software / virus',
+      text: `Hi ${name}, we can clean and optimise your *${device}* — remove viruses, fix slow performance, or sort app issues.\n\nBring it in and we will diagnose. Backup first if possible.`,
+      af: `Hi ${name}, ons kan die sagteware skoonmaak of virusse verwyder. Bring dit in.`,
+    })
+  }
+
+  // Warranty / guarantee / return
+  if (/warranty|guarantee|warrantee|return|faulty again|still broken|same problem/.test(text)) {
+    replies.push({
+      label: 'Warranty',
+      text: `Hi ${name}, if the repair on your *${device}* is still under warranty please bring it back with the original job card or invoice.\n\nWe will check and sort it.`,
+      af: `Hi ${name}, as dit nog onder waarborg is, bring die kwitansie en die toestel terug.`,
+    })
+  }
+
+  // SIM / network / signal / data
+  if (/sim|network|signal|no service|wifi|data not working|no data|mobile data|apn/.test(text)) {
+    replies.push({
+      label: 'Network / SIM',
+      text: `Hi ${name}, we can check the SIM, network settings, or antenna on your *${device}*.\n\nBring the phone and the SIM card. Sometimes a settings reset fixes it.`,
+      af: `Hi ${name}, ons kan die SIM of netwerk kyk. Bring die foon en SIM.`,
+    })
+  }
+
+  // Accessories / screen protector / case / charger
+  if (/screen protector|tempered glass|case|cover|charger|cable|earphone|headset|power bank/.test(text)) {
+    replies.push({
+      label: 'Accessories',
+      text: `Hi ${name}, we stock screen protectors, cases, chargers and cables for most models.\n\nPop in or tell me the model and I will check stock.`,
+      af: `Hi ${name}, ons het skermbeskermers, kasies en laaiers. Laat weet die model.`,
+    })
+  }
+
   // Status / update
   if (/status|update|progress|how.?s (it|my)|when (will|is)|klaar|gereed/.test(text)) {
     replies.push({
