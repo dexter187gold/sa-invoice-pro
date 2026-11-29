@@ -1,3 +1,13 @@
+## 6.76.0
+
+### Added
+- Expanded WhatsApp inbound reply packs: software/virus, warranty/return, network/SIM, accessories (screen protector, case, charger).
+- ZA-tone EN + AF suggestions remain prioritised by keyword specificity.
+
+### Notes
+- Inbox → paste inbound message → Smart suggest now covers more common bench queries.
+- IT workshop path remains the primary pilot vertical.
+
 ## 6.75.0
 
 ### Fixed
