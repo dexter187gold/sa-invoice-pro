@@ -92,261 +92,60 @@ export function suggestReplies({ type = 'general', job, invoice, client = {}, co
 /**
  * Keyword-aware suggestions for inbound WhatsApp messages from clients.
  * Context-aware when job / invoice are passed.
+ * Patterns are prioritised (higher number = more specific / urgent) so the best match appears first.
  * Full expanded pack covering common SA phone / IT repair desk queries.
- * More specific keywords checked first for better prioritization.
  */
+const INBOUND_PATTERNS = [
+  { priority: 100, label: 'Water damage', re: /water|liquid|wet|rain|water damage|dropped in water|liquid damage/, text: (name, device) => `Hi ${name}, please switch the *${device}* off immediately and do not charge it.\n\nBring it in as soon as possible — the sooner we open it, the better the chance of saving data and the board.`, af: (name) => `Hi ${name}, skakel die toestel af en bring dit so gou as moontlik in. Moenie laai nie.` },
+  { priority: 95, label: 'FRP / lock / wipe', re: /frp|google lock|account lock|forgot password|frp bypass|wipe|factory reset|erase|locked out/, text: (name, device) => `Hi ${name}, we can assist with FRP / Google account lock or factory wipe on your *${device}*.\n\nPlease bring proof of ownership (invoice or ID matching the account). We will assess on the bench.`, af: (name) => `Hi ${name}, ons kan help met die Google-slot of wipe. Bring bewys van eienaarskap.` },
+  { priority: 90, label: 'No power / black screen', re: /black screen|not turning on|won't turn on|dead|no power|not starting|boot loop|won't boot/, text: (name, device) => `Hi ${name}, we can diagnose the no-power or black screen issue on your *${device}*.\n\nPlease drop it off so we can test the board and battery.`, af: (name) => `Hi ${name}, ons kan die swart skerm of geen krag diagnoseer. Bring dit in.` },
+  { priority: 85, label: 'Data recovery', re: /data recovery|recover data|photos gone|deleted|backup fail|lost data|photos missing/, text: (name, device) => `Hi ${name}, we can try data recovery on your *${device}*.\n\nSuccess depends on the damage and whether it still powers on. Bring it in for assessment.`, af: (name) => `Hi ${name}, ons kan probeer om data te herstel. Bring dit in vir beoordeling.` },
+  { priority: 80, label: 'Cracked / broken screen', re: /cracked screen|broken screen|smashed screen|screen crack|cracked display|skerm gebreek/, text: (name, device) => `Hi ${name}, we can replace the screen on your *${device}*.\n\nBring it in for a quote — we use quality parts and the repair is usually quick.`, af: (name) => `Hi ${name}, ons kan die skerm vervang. Bring dit in vir 'n kwotasie.` },
+  { priority: 75, label: 'Battery', re: /battery|batt|battery health|swollen|not holding charge|dies quickly/, text: (name, device) => `Hi ${name}, battery replacements are common. We can fit a new battery on your *${device}*.\n\nWould you like a quote or to drop it off?`, af: (name) => `Hi ${name}, ons kan die battery vervang. Wil jy 'n kwotasie?` },
+  { priority: 70, label: 'Charging port', re: /charging port|usb port|not charging|charge port|loose charge|won't charge/, text: (name, device) => `Hi ${name}, charging port repairs are common. We can replace or clean the port on your *${device}*.\n\nWould you like a quote or to drop it off?`, af: (name) => `Hi ${name}, ons kan die laaipoort herstel. Wil jy 'n kwotasie of aflewering?` },
+  { priority: 65, label: 'Biometrics', re: /face id|faceid|fingerprint|touch id|biometric|sensor/, text: (name, device) => `Hi ${name}, we can check the Face ID / fingerprint sensor on your *${device}*.\n\nSome models need parts; others can be calibrated. Bring it in for a look.`, af: (name) => `Hi ${name}, ons kan die vingerafdruk of Face ID kyk. Bring dit in.` },
+  { priority: 60, label: 'Board repair', re: /motherboard|logic board|main board|board damage|water board/, text: (name, device) => `Hi ${name}, board-level repairs are possible on many models. We will assess the *${device}* on the bench.\n\nData recovery may be possible depending on damage.`, af: (name) => `Hi ${name}, ons kan board-herstel probeer. Bring dit in vir beoordeling.` },
+  { priority: 55, label: 'Software / virus', re: /virus|malware|slow|hang|freeze|software|app crash|update fail|icloud|google account|bloatware|adware/, text: (name, device) => `Hi ${name}, we can clean and optimise your *${device}* — remove viruses, fix slow performance, or sort app issues.\n\nBring it in and we will diagnose. Backup first if possible.`, af: (name) => `Hi ${name}, ons kan die sagteware skoonmaak of virusse verwyder. Bring dit in.` },
+  { priority: 50, label: 'Warranty', re: /warranty|guarantee|warrantee|return|faulty again|still broken|same problem/, text: (name, device) => `Hi ${name}, if the repair on your *${device}* is still under warranty please bring it back with the original job card or invoice.\n\nWe will check and sort it.`, af: (name) => `Hi ${name}, as dit nog onder waarborg is, bring die kwitansie en die toestel terug.` },
+  { priority: 45, label: 'Network / SIM', re: /sim|network|signal|no service|wifi|data not working|no data|mobile data|apn/, text: (name, device) => `Hi ${name}, we can check the SIM, network settings, or antenna on your *${device}*.\n\nBring the phone and the SIM card. Sometimes a settings reset fixes it.`, af: (name) => `Hi ${name}, ons kan die SIM of netwerk kyk. Bring die foon en SIM.` },
+  { priority: 40, label: 'Accessories', re: /screen protector|tempered glass|case|cover|charger|cable|earphone|headset|power bank/, text: (name) => `Hi ${name}, we stock screen protectors, cases, chargers and cables for most models.\n\nPop in or tell me the model and I will check stock.`, af: (name) => `Hi ${name}, ons het skermbeskermers, kasies en laaiers. Laat weet die model.` },
+  { priority: 35, label: 'Status update', re: /status|update|progress|how.?s (it|my)|when (will|is)|klaar|gereed/, text: (name, device, status) => `Hi ${name}, quick update on your *${device}*.\n\nCurrent status: *${status}*.\n\nI will keep you posted. Any questions, just reply.`, af: (name, device, status) => `Hi ${name}, status van jou *${device}* is *${status}*. Ek hou jou op hoogte.` },
+  { priority: 34, label: 'Ready for collection', re: /ready|collect|afhaal|pick.?up|klaar|done|finished/, text: (name, device, status, shop) => `Hi ${name}, good news!\n\nYour *${device}* is ready for collection at *${shop}*.\n\nPlease bring ID. See you soon!`, af: (name, device, status, shop) => `Hi ${name}, jou *${device}* is gereed vir afhaal by *${shop}*. Sien jou!` },
+  { priority: 33, label: 'Waiting on parts', re: /parts|onderdeel|waiting|order|still waiting|wanneer|delay|late/, text: (name, device) => `Hi ${name}, we are still waiting on the part for your *${device}*.\n\nI will WhatsApp the moment it arrives. Thanks for your patience.`, af: (name) => `Hi ${name}, ons wag nog op die onderdeel. Ek stuur 'n boodskap sodra dit hier is.` },
+  { priority: 30, label: 'Quote / price', re: /quote|price|cost|how much|kwotasie|prys|amount|cheaper|discount|negotiate/, text: (name, device) => `Hi ${name}, thanks for the enquiry.\n\nI can prepare a quote for your *${device}*. Can you tell me a bit more about the issue so I can give an accurate price?`, af: (name, device) => `Hi ${name}, ek kan 'n kwotasie vir jou *${device}* voorberei. Vertel my meer van die probleem?` },
+  { priority: 28, label: 'Quote approved', re: /approve|go ahead|proceed|yes please|ok go|accept quote/, text: (name, device) => `Hi ${name}, perfect — we will go ahead with the repair on your *${device}*.\n\nI will keep you updated on progress.`, af: (name) => `Hi ${name}, ons gaan voort met die herstel. Ek hou jou op hoogte.` },
+  { priority: 25, label: 'Payment details', re: /pay|payment|invoice|faktuur|ef t|bank|account|balance|plan|instalment|statement/, text: (name, device, status, shop, company) => `Hi ${name}, here are the payment details.\n\nBank: ${company.bankName || 'see invoice'}\nAccount: ${company.accountNumber || 'on the PDF'}\n\nPlease use the invoice number as reference. Thank you!`, af: (name) => `Hi ${name}, hier is die betalingsbesonderhede. Gebruik die faktuurnommer as verwysing. Dankie!` },
+  { priority: 20, label: 'Hours / location', re: /hours|open|close|where|address|location|ure|oop|adres|delivery|home visit|call.?out|come to/, text: (name, device, status, shop, company) => `Hi ${name}, *${shop}* is open Monday to Friday 08:30–17:00, Saturday 09:00–13:00.\n\nAddress: ${company.address || 'see our profile'}.\n\nWe also do drop-offs and can arrange collection if needed.`, af: (name) => `Hi ${name}, ons is oop Ma-Vr 08:30–17:00, Saterdag 09:00–13:00.` },
+  { priority: 15, label: 'Laptop / PC / tablet', re: /laptop|pc|tablet|ipad|keyboard|overheating|fan|hard drive|ssd/, text: (name, device) => `Hi ${name}, we can help with the issue on your *${device}* (laptop/PC/tablet).\n\nWould you like to book a drop-off or get a quote first?`, af: (name) => `Hi ${name}, ons kan help met die herstel. Wil jy 'n afspraak maak?` },
+  { priority: 12, label: 'Photo of damage', re: /photo|picture|image|send pic|damage photo/, text: (name, device) => `Hi ${name}, please send a clear photo of the damage on your *${device}* so I can give a better idea of the repair.\n\nThanks!`, af: (name) => `Hi ${name}, stuur asseblief 'n foto van die skade.` },
+  { priority: 10, label: 'Rush / same-day', re: /rush|urgent|same.?day|asap|today|quick/, text: (name, device) => `Hi ${name}, for same-day or rush on your *${device}* please drop it off before 11:00 and we will do our best.\n\nLet me know when you are coming.`, af: (name) => `Hi ${name}, vir dieselfde dag, bring dit voor 11:00.` },
+  { priority: 8, label: 'Trade-in', re: /trade.?in|sell|buy my|old phone/, text: (name, device) => `Hi ${name}, we do trade-ins. Bring your *${device}* in for a valuation.\n\nCondition and model will determine the offer.`, af: (name) => `Hi ${name}, ons doen inruil. Bring dit in vir 'n waardasie.` },
+  { priority: 7, label: 'Insurance', re: /insurance|claim|cover|policy/, text: (name, device) => `Hi ${name}, we can assist with insurance claims on your *${device}*.\n\nBring the device and any claim number / documents you have.`, af: (name) => `Hi ${name}, ons kan help met versekerings eise.` },
+  { priority: 5, label: 'After hours / power', re: /after hours|load shedding|power|electricity|closed|holiday|public holiday/, text: (name) => `Hi ${name}, we are closed now but I will reply first thing in the morning.\n\nFor urgent same-day, please drop off before 11:00.`, af: (name) => `Hi ${name}, ons is toe, maar ek antwoord môreoggend.` },
+  { priority: 4, label: 'Thanks / review', re: /thanks|thank you|review|rating|star|stop|opt.?out|unsubscribe/, text: (name, device) => `Hi ${name}, thanks so much! If you have a moment, a quick Google review helps us a lot.\n\nGlad we could help with your *${device}*.`, af: (name) => `Hi ${name}, dankie! 'n Google review sal baie help.` },
+  { priority: 3, label: 'Turnaround / backup', re: /how long|turnaround|when ready|backup|data|imei|stolen|technician|tech/, text: (name, device) => `Hi ${name}, typical turnaround is 1–3 days depending on parts. We always recommend a backup first.\n\nI will keep you posted on your *${device}*.`, af: (name) => `Hi ${name}, tipies 1–3 dae. Ons beveel 'n backup aan.` },
+  { priority: 2, label: 'Greeting', re: /hello|hi|hey|good morning|good afternoon|howzit|sawubona|molo/, text: (name, device, status, shop) => `Hi ${name}, hope you are well.\n\nHow can *${shop}* help you today?`, af: (name) => `Hi ${name}, hoe kan ek help vandag?` },
+]
+
 export function suggestInboundReplies({ message = '', client = {}, company = {}, job, invoice } = {}) {
   const text = String(message || '').toLowerCase()
   const name = clientName(client)
   const shop = shopName(company)
   const device = deviceLabel(job)
   const status = job?.status ? String(job.status).replace(/_/g, ' ') : 'in progress'
-  const replies = []
 
-  // Water damage (high urgency)
-  if (/water|liquid|wet|rain|water damage|dropped in water/.test(text)) {
-    replies.push({
-      label: 'Water damage',
-      text: `Hi ${name}, please switch the *${device}* off immediately and do not charge it.\n\nBring it in as soon as possible — the sooner we open it, the better the chance of saving data and the board.`,
-      af: `Hi ${name}, skakel die toestel af en bring dit so gou as moontlik in. Moenie laai nie.`,
-    })
-  }
+  const matches = INBOUND_PATTERNS
+    .filter((p) => p.re.test(text))
+    .sort((a, b) => b.priority - a.priority)
+    .slice(0, 6) // top matches
 
-  // FRP / Google lock / wipe
-  if (/frp|google lock|account lock|forgot password|frp bypass|wipe|factory reset|erase|locked out/.test(text)) {
-    replies.push({
-      label: 'FRP / lock / wipe',
-      text: `Hi ${name}, we can assist with FRP / Google account lock or factory wipe on your *${device}*.\n\nPlease bring proof of ownership (invoice or ID matching the account). We will assess on the bench.`,
-      af: `Hi ${name}, ons kan help met die Google-slot of wipe. Bring bewys van eienaarskap.`,
-    })
-  }
+  const replies = matches.map((p) => ({
+    label: p.label,
+    text: p.text(name, device, status, shop, company),
+    af: p.af ? p.af(name, device, status, shop, company) : undefined,
+  }))
 
-  // Data recovery
-  if (/data recovery|recover data|photos gone|deleted|backup fail|lost data/.test(text)) {
-    replies.push({
-      label: 'Data recovery',
-      text: `Hi ${name}, we can try data recovery on your *${device}*.\n\nSuccess depends on the damage and whether it still powers on. Bring it in for assessment.`,
-      af: `Hi ${name}, ons kan probeer om data te herstel. Bring dit in vir beoordeling.`,
-    })
-  }
-
-  // Black screen / not turning on
-  if (/black screen|not turning on|won't turn on|dead|no power|not starting|boot loop/.test(text)) {
-    replies.push({
-      label: 'No power / black screen',
-      text: `Hi ${name}, we can diagnose the no-power or black screen issue on your *${device}*.\n\nPlease drop it off so we can test the board and battery.`,
-      af: `Hi ${name}, ons kan die swart skerm of geen krag diagnoseer. Bring dit in.`,
-    })
-  }
-
-  // Charging port / USB
-  if (/charging port|usb port|not charging|charge port|loose charge/.test(text)) {
-    replies.push({
-      label: 'Charging port',
-      text: `Hi ${name}, charging port repairs are common. We can replace or clean the port on your *${device}*.\n\nWould you like a quote or to drop it off?`,
-      af: `Hi ${name}, ons kan die laaipoort herstel. Wil jy 'n kwotasie of aflewering?`,
-    })
-  }
-
-  // Face ID / fingerprint
-  if (/face id|faceid|fingerprint|touch id|biometric|sensor/.test(text)) {
-    replies.push({
-      label: 'Biometrics',
-      text: `Hi ${name}, we can check the Face ID / fingerprint sensor on your *${device}*.\n\nSome models need parts; others can be calibrated. Bring it in for a look.`,
-      af: `Hi ${name}, ons kan die vingerafdruk of Face ID kyk. Bring dit in.`,
-    })
-  }
-
-  // Motherboard / logic board
-  if (/motherboard|logic board|main board|board damage|water board/.test(text)) {
-    replies.push({
-      label: 'Board repair',
-      text: `Hi ${name}, board-level repairs are possible on many models. We will assess the *${device}* on the bench.\n\nData recovery may be possible depending on damage.`,
-      af: `Hi ${name}, ons kan board-herstel probeer. Bring dit in vir beoordeling.`,
-    })
-  }
-
-  // Software / virus / slow / hang / apps
-  if (/virus|malware|slow|hang|freeze|software|app crash|update fail|icloud|google account|bloatware|adware/.test(text)) {
-    replies.push({
-      label: 'Software / virus',
-      text: `Hi ${name}, we can clean and optimise your *${device}* — remove viruses, fix slow performance, or sort app issues.\n\nBring it in and we will diagnose. Backup first if possible.`,
-      af: `Hi ${name}, ons kan die sagteware skoonmaak of virusse verwyder. Bring dit in.`,
-    })
-  }
-
-  // Warranty / guarantee / return
-  if (/warranty|guarantee|warrantee|return|faulty again|still broken|same problem/.test(text)) {
-    replies.push({
-      label: 'Warranty',
-      text: `Hi ${name}, if the repair on your *${device}* is still under warranty please bring it back with the original job card or invoice.\n\nWe will check and sort it.`,
-      af: `Hi ${name}, as dit nog onder waarborg is, bring die kwitansie en die toestel terug.`,
-    })
-  }
-
-  // SIM / network / signal / data
-  if (/sim|network|signal|no service|wifi|data not working|no data|mobile data|apn/.test(text)) {
-    replies.push({
-      label: 'Network / SIM',
-      text: `Hi ${name}, we can check the SIM, network settings, or antenna on your *${device}*.\n\nBring the phone and the SIM card. Sometimes a settings reset fixes it.`,
-      af: `Hi ${name}, ons kan die SIM of netwerk kyk. Bring die foon en SIM.`,
-    })
-  }
-
-  // Accessories / screen protector / case / charger
-  if (/screen protector|tempered glass|case|cover|charger|cable|earphone|headset|power bank/.test(text)) {
-    replies.push({
-      label: 'Accessories',
-      text: `Hi ${name}, we stock screen protectors, cases, chargers and cables for most models.\n\nPop in or tell me the model and I will check stock.`,
-      af: `Hi ${name}, ons het skermbeskermers, kasies en laaiers. Laat weet die model.`,
-    })
-  }
-
-  // Status / update
-  if (/status|update|progress|how.?s (it|my)|when (will|is)|klaar|gereed/.test(text)) {
-    replies.push({
-      label: 'Status update',
-      text: `Hi ${name}, quick update on your *${device}*.\n\nCurrent status: *${status}*.\n\nI will keep you posted. Any questions, just reply.`,
-      af: `Hi ${name}, status van jou *${device}* is *${status}*. Ek hou jou op hoogte.`,
-    })
-  }
-
-  // Ready / collection
-  if (/ready|collect|afhaal|pick.?up|klaar|done|finished/.test(text)) {
-    replies.push({
-      label: 'Ready for collection',
-      text: `Hi ${name}, good news!\n\nYour *${device}* is ready for collection at *${shop}*.\n\nPlease bring ID. See you soon!`,
-      af: `Hi ${name}, jou *${device}* is gereed vir afhaal by *${shop}*. Sien jou!`,
-    })
-  }
-
-  // Parts waiting / delay
-  if (/parts|onderdeel|waiting|order|still waiting|wanneer|delay|late/.test(text)) {
-    replies.push({
-      label: 'Waiting on parts',
-      text: `Hi ${name}, we are still waiting on the part for your *${device}*.\n\nI will WhatsApp the moment it arrives. Thanks for your patience.`,
-      af: `Hi ${name}, ons wag nog op die onderdeel. Ek stuur 'n boodskap sodra dit hier is.`,
-    })
-  }
-
-  // Quote / price / negotiation
-  if (/quote|price|cost|how much|kwotasie|prys|amount|cheaper|discount|negotiate/.test(text)) {
-    replies.push({
-      label: 'Quote / price',
-      text: `Hi ${name}, thanks for the enquiry.\n\nI can prepare a quote for your *${device}*. Can you tell me a bit more about the issue so I can give an accurate price?`,
-      af: `Hi ${name}, ek kan 'n kwotasie vir jou *${device}* voorberei. Vertel my meer van die probleem?`,
-    })
-  }
-
-  // Quote approve
-  if (/approve|go ahead|proceed|yes please|ok go|accept quote/.test(text)) {
-    replies.push({
-      label: 'Quote approved',
-      text: `Hi ${name}, perfect — we will go ahead with the repair on your *${device}*.\n\nI will keep you updated on progress.`,
-      af: `Hi ${name}, ons gaan voort met die herstel. Ek hou jou op hoogte.`,
-    })
-  }
-
-  // Payment / invoice / plan
-  if (/pay|payment|invoice|faktuur|ef t|bank|account|balance|plan|instalment|statement/.test(text)) {
-    replies.push({
-      label: 'Payment details',
-      text: `Hi ${name}, here are the payment details.\n\nBank: ${company.bankName || 'see invoice'}\nAccount: ${company.accountNumber || 'on the PDF'}\n\nPlease use the invoice number as reference. Thank you!`,
-      af: `Hi ${name}, hier is die betalingsbesonderhede. Gebruik die faktuurnommer as verwysing. Dankie!`,
-    })
-  }
-
-  // Hours / location / delivery / call-out
-  if (/hours|open|close|where|address|location|ure|oop|adres|delivery|collect|home visit|call.?out|come to/.test(text)) {
-    replies.push({
-      label: 'Hours / location',
-      text: `Hi ${name}, *${shop}* is open Monday to Friday 08:30–17:00, Saturday 09:00–13:00.\n\nAddress: ${company.address || 'see our profile'}.\n\nWe also do drop-offs and can arrange collection if needed.`,
-      af: `Hi ${name}, ons is oop Ma-Vr 08:30–17:00, Saterdag 09:00–13:00.`,
-    })
-  }
-
-  // Screen / battery / common repairs / laptop / tablet
-  if (/screen|battery|charging|cracked|broken|not charging|skerm|laptop|pc|tablet|ipad|slow|storage|network|sim|unlock/.test(text)) {
-    replies.push({
-      label: 'Common repair',
-      text: `Hi ${name}, we can help with the issue on your *${device}*.\n\nWould you like to book a drop-off or get a quote first?`,
-      af: `Hi ${name}, ons kan help met die herstel. Wil jy 'n afspraak maak?`,
-    })
-  }
-
-  // Photos of damage
-  if (/photo|picture|image|send pic|damage photo/.test(text)) {
-    replies.push({
-      label: 'Photo of damage',
-      text: `Hi ${name}, please send a clear photo of the damage on your *${device}* so I can give a better idea of the repair.\n\nThanks!`,
-      af: `Hi ${name}, stuur asseblief 'n foto van die skade.`,
-    })
-  }
-
-  // Rush / same-day
-  if (/rush|urgent|same.?day|asap|today|quick/.test(text)) {
-    replies.push({
-      label: 'Rush / same-day',
-      text: `Hi ${name}, for same-day or rush on your *${device}* please drop it off before 11:00 and we will do our best.\n\nLet me know when you are coming.`,
-      af: `Hi ${name}, vir dieselfde dag, bring dit voor 11:00.`,
-    })
-  }
-
-  // Trade-in
-  if (/trade.?in|sell|buy my|old phone/.test(text)) {
-    replies.push({
-      label: 'Trade-in',
-      text: `Hi ${name}, we do trade-ins. Bring your *${device}* in for a valuation.\n\nCondition and model will determine the offer.`,
-      af: `Hi ${name}, ons doen inruil. Bring dit in vir 'n waardasie.`,
-    })
-  }
-
-  // Insurance
-  if (/insurance|claim|cover|policy/.test(text)) {
-    replies.push({
-      label: 'Insurance',
-      text: `Hi ${name}, we can assist with insurance claims on your *${device}*.\n\nBring the device and any claim number / documents you have.`,
-      af: `Hi ${name}, ons kan help met versekerings eise.`,
-    })
-  }
-
-  // After hours / load shedding / holiday
-  if (/after hours|load shedding|power|electricity|closed|holiday|public holiday/.test(text)) {
-    replies.push({
-      label: 'After hours / power',
-      text: `Hi ${name}, we are closed now but I will reply first thing in the morning.\n\nFor urgent same-day, please drop off before 11:00.`,
-      af: `Hi ${name}, ons is toe, maar ek antwoord môreoggend.`,
-    })
-  }
-
-  // Review / thanks / opt-out
-  if (/thanks|thank you|review|rating|star|stop|opt.?out|unsubscribe/.test(text)) {
-    replies.push({
-      label: 'Thanks / review',
-      text: `Hi ${name}, thanks so much! If you have a moment, a quick Google review helps us a lot.\n\nGlad we could help with your *${device}*.`,
-      af: `Hi ${name}, dankie! 'n Google review sal baie help.`,
-    })
-  }
-
-  // Turnaround / backup / IMEI / tech
-  if (/how long|turnaround|when ready|backup|data|imei|stolen|technician|tech/.test(text)) {
-    replies.push({
-      label: 'Turnaround / backup',
-      text: `Hi ${name}, typical turnaround is 1–3 days depending on parts. We always recommend a backup first.\n\nI will keep you posted on your *${device}*.`,
-      af: `Hi ${name}, tipies 1–3 dae. Ons beveel 'n backup aan.`,
-    })
-  }
-
-  // Greeting
-  if (/hello|hi|hey|good morning|good afternoon|howzit|sawubona|molo/.test(text)) {
-    replies.push({
-      label: 'Greeting',
-      text: `Hi ${name}, hope you are well.\n\nHow can *${shop}* help you today?`,
-      af: `Hi ${name}, hoe kan ek help vandag?`,
-    })
-  }
-
-  // Fallback
+  // Fallback if nothing matched
   if (replies.length === 0) {
     replies.push({
       label: 'General',
