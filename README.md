@@ -1,4 +1,4 @@
-# SA Invoice Pro 6.76.0 — Expanded WhatsApp inbound packs
+# SA Invoice Pro 6.77.0 — Prioritised WhatsApp inbound Smart Suggest
 
 **Invoicing, quotes, job cards, and WhatsApp-ready follow-ups for South African workshops and SMEs.**
 
@@ -21,7 +21,7 @@ Offline-first PWA. Same workspace on **Web**, **Android**, and **Windows**.
 - License activation, device limits, owner gating
 - Client portal link + PIN path
 - Document studio (IT templates) + vertical catalog packs
-- WhatsApp desk / inbound reply packs (software, warranty, network, accessories added)
+- WhatsApp desk / prioritised inbound Smart Suggest (cracked screen, battery, laptop, water damage, FRP, status, payment, etc. — EN + AF)
 
 ## Honest release status
 
@@ -35,6 +35,7 @@ Offline-first PWA. Same workspace on **Web**, **Android**, and **Windows**.
 2. Settings → choose **IT / MSP** business type → install IT catalog pack if offered.
 3. Create a client → quote or job card → invoice.
 4. Settings → Backup → download a JSON backup before large imports.
+5. Inbox → paste a client WhatsApp message → Smart suggest for instant ZA-tone replies.
 
 ## Repo
 
