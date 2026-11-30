@@ -1,7 +1,7 @@
-export const APP_VERSION = '6.76.0'
+export const APP_VERSION = '6.77.0'
 export const APP_NAME = 'SA Invoice Pro'
 export const APP_COPYRIGHT = '© SA Invoice Pro. All rights reserved.'
-export const APP_CODENAME = '6.76.0 · Expanded WhatsApp inbound packs (software, warranty, network, accessories)'
+export const APP_CODENAME = '6.77.0 · Prioritised WhatsApp inbound Smart Suggest (cracked screen, battery, laptop + ranking)'
 export const OLIVE_REPO = 'https://github.com/dexter187gold/olive-yellow-reef-quartz'
 
 export const DEFAULT_VAT_RATE = 0.15
