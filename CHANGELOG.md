@@ -1,3 +1,15 @@
+## 6.77.0
+
+### Improved
+- WhatsApp Inbox Smart Suggest now uses priority-ranked patterns so the most relevant ZA-tone reply (EN + AF) appears first.
+- Added high-value patterns: cracked/broken screen, battery replacement, laptop/PC/tablet issues.
+- Matches are limited to top results; fallback remains for unmatched messages.
+- Context (open job status, shop name, company bank details) still injected where relevant.
+
+### Notes
+- Inbox → paste inbound client message → Smart suggest is now faster and more accurate for the bench.
+- IT workshop path remains the primary pilot vertical.
+
 ## 6.76.0
 
 ### Added
