@@ -1,3 +1,14 @@
+## 6.78.0
+
+### Improved
+- Expanded WhatsApp inbound reply patterns: appointments/bookings, complaints/unhappy, iPhone & Samsung specific, delivery/courier.
+- Priority ranking keeps the most relevant ZA-tone reply (EN + AF) first.
+- Better coverage for common bench and business WhatsApp messages.
+
+### Notes
+- Inbox → paste inbound client message → Smart suggest now handles more real-world SA workshop queries.
+- IT workshop path remains the primary pilot vertical.
+
 ## 6.77.0
 
 ### Improved
