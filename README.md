@@ -1,4 +1,4 @@
-# SA Invoice Pro 6.78.0 — Expanded WhatsApp inbound Smart Suggest
+# SA Invoice Pro 6.79.0 — Deeper WhatsApp inbound Smart Suggest
 
 **Invoicing, quotes, job cards, and WhatsApp-ready follow-ups for South African workshops and SMEs.**
 
@@ -21,7 +21,7 @@ Offline-first PWA. Same workspace on **Web**, **Android**, and **Windows**.
 - License activation, device limits, owner gating
 - Client portal link + PIN path
 - Document studio (IT templates) + vertical catalog packs
-- WhatsApp desk / prioritised inbound Smart Suggest (appointments, complaints, iPhone/Samsung, delivery, cracked screen, battery, laptop, water damage, FRP, status, payment, etc. — EN + AF)
+- WhatsApp desk / prioritised inbound Smart Suggest (payment confirm, cancel/refund, ETA, unlock/PIN, appointments, complaints, iPhone/Samsung, delivery, cracked screen, battery, laptop, water damage, FRP, status, payment, etc. — EN + AF)
 
 ## Honest release status
 

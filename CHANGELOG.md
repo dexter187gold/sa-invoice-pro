@@ -1,3 +1,14 @@
+## 6.79.0
+
+### Improved
+- Deeper WhatsApp inbound Smart Suggest: added payment confirmed, cancel/refund, ETA/turnaround, unlock/PIN patterns.
+- Priority ranking still surfaces the most relevant ZA-tone reply (EN + AF) first.
+- Better coverage for real bench conversations (payment proof, cancellations, timing questions).
+
+### Notes
+- Inbox → paste inbound client message → Smart suggest is now stronger for day-to-day workshop WhatsApp.
+- IT workshop path remains the primary pilot vertical.
+
 ## 6.78.0
 
 ### Improved
