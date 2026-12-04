@@ -6,7 +6,7 @@ import { STORES } from '../lib/db'
 import { Sync } from '../lib/sync'
 import { PageFade, EmptyState } from '../components/ui'
 import { QUICK_REPLIES, suggestFromInbound } from '../lib/waTemplates'
-import { suggestInboundReplies } from '../lib/whatsappResponder'
+import { suggestInboundRepliesEnhanced } from '../lib/whatsappResponderExtras'
 import { sendWhatsAppText, getWhatsAppConfigStatus } from '../lib/waBusiness'
 
 function urgencyToPriority(u) {
@@ -84,7 +84,7 @@ export default function Inbox() {
     const openJob = tickets.find((t) => String(t.clientId) === String(realClient.id) && !['resolved', 'collected', 'cancelled'].includes(String(t.status || '')))
     const openInv = invoices.find((i) => String(i.clientId) === String(realClient.id) && ['unpaid', 'partial', 'overdue'].includes(String(i.status || '')))
 
-    const suggestions = suggestInboundReplies({
+    const suggestions = suggestInboundRepliesEnhanced({
       message: inboundText,
       client: realClient,
       company,
@@ -295,7 +295,7 @@ export default function Inbox() {
           <h3 style={{ marginTop: 0 }}>Reply to {replyFor.name || replyFor.phone}</h3>
 
           <label className="stack" style={{ gap: 4, marginBottom: 8 }}>
-            <span className="muted" style={{ fontSize: 12 }}>Paste inbound message — Smart suggest builds ZA-tone replies (EN + AF) using open job/invoice when matched</span>
+            <span className="muted" style={{ fontSize: 12 }}>Paste inbound message — Smart suggest (6.80) builds ZA-tone replies (EN + AF) using open job/invoice when matched</span>
             <textarea
               className="input"
               rows={3}
