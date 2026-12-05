@@ -77,29 +77,57 @@ export default function Inbox() {
     setReplyText(qr.build(clientStub, company))
   }
 
-  const doSmartSuggest = () => {
-    if (!replyFor) return
+  const doSmartSuggest = async () => {
+    if (!replyFor || !inboundText.trim()) return
     const pk = phoneKey(replyFor.phone)
     const realClient = clients.find((c) => phoneKey(c.phone) === pk || phoneKey(c.mobile) === pk) || { name: replyFor.name, phone: replyFor.phone }
     const openJob = tickets.find((t) => String(t.clientId) === String(realClient.id) && !['resolved', 'collected', 'cancelled'].includes(String(t.status || '')))
     const openInv = invoices.find((i) => String(i.clientId) === String(realClient.id) && ['unpaid', 'partial', 'overdue'].includes(String(i.status || '')))
 
-    const suggestions = suggestInboundRepliesEnhanced({
+    const patternSuggestions = suggestInboundRepliesEnhanced({
       message: inboundText,
       client: realClient,
       company,
       job: openJob,
       invoice: openInv,
     })
-    setSmartSuggestions(suggestions)
+
     const bits = []
     if (openJob) bits.push(`job ${openJob.number || openJob.id?.slice?.(0, 6) || ''}`)
     if (openInv) bits.push(`invoice ${openInv.number || ''}`)
     setContextHint(bits.length ? `Using open ${bits.join(' + ')}` : 'No open job/invoice matched — generic replies')
 
-    if (suggestions.length) {
-      setReplyText(suggestions[0].text)
-      toast?.(`Suggested ${suggestions.length} reply option${suggestions.length > 1 ? 's' : ''}`, 'info')
+    let finalSuggestions = [...patternSuggestions]
+    let primaryText = patternSuggestions[0]?.text || ''
+
+    if (Sync.isLoggedIn()) {
+      try {
+        const device = openJob?.devices || openJob?.title || 'device'
+        const prompt = `You are a helpful South African phone repair / IT shop assistant for *${company?.name || 'the shop'}*.
+
+Client name: ${realClient.name || 'there'}
+Inbound WhatsApp message: "${inboundText.slice(0, 600)}"
+${openJob ? `Open job card: ${openJob.number || openJob.id?.slice(0, 6) || ''} — status ${String(openJob.status || '').replace(/_/g, ' ')}` : ''}
+${openInv ? `Open invoice: ${openInv.number || ''} ` : ''}
+
+Write one short, professional, clear WhatsApp reply in English (ZA tone). Use *bold* for key points. Be friendly and practical. End with a clear next step or question if useful. No unnecessary fluff.`
+        const result = await Sync.askAssistant([{ role: 'user', content: prompt }])
+        if (result?.answer) {
+          const aiText = String(result.answer).trim()
+          finalSuggestions = [{ label: 'AI reply', text: aiText, af: '' }, ...patternSuggestions]
+          primaryText = aiText
+        }
+      } catch (e) {
+        console.warn('[Inbox] AI suggest failed', e.message)
+      }
+    }
+
+    setSmartSuggestions(finalSuggestions.slice(0, 8))
+
+    if (primaryText) {
+      setReplyText(primaryText)
+      const aiNote = Sync.isLoggedIn() ? ' (AI + patterns)' : ''
+      toast?.(`Suggested ${finalSuggestions.length} option${finalSuggestions.length > 1 ? 's' : ''}${aiNote}`, 'info')
     } else {
       const id = suggestFromInbound(inboundText)
       const qr = QUICK_REPLIES.find((q) => q.id === id) || QUICK_REPLIES[0]
@@ -295,7 +323,7 @@ export default function Inbox() {
           <h3 style={{ marginTop: 0 }}>Reply to {replyFor.name || replyFor.phone}</h3>
 
           <label className="stack" style={{ gap: 4, marginBottom: 8 }}>
-            <span className="muted" style={{ fontSize: 12 }}>Paste inbound message — Smart suggest (6.80) builds ZA-tone replies (EN + AF) using open job/invoice when matched</span>
+            <span className="muted" style={{ fontSize: 12 }}>Paste inbound message — Smart suggest (6.81) builds ZA-tone replies (patterns + AI when signed in) using open job/invoice when matched</span>
             <textarea
               className="input"
               rows={3}
@@ -303,8 +331,8 @@ export default function Inbox() {
               onChange={(e) => setInboundText(e.target.value)}
               placeholder="Paste the client's WhatsApp message here…"
             />
-            <button type="button" className="btn btn-outline btn-sm" onClick={doSmartSuggest} disabled={!inboundText.trim()}>
-              Smart suggest
+            <button type="button" className="btn btn-outline btn-sm" onClick={doSmartSuggest} disabled={!inboundText.trim() || busy}>
+              {busy ? 'Suggesting…' : 'Smart suggest'}
             </button>
             {contextHint ? <span className="muted" style={{ fontSize: 12 }}>{contextHint}</span> : null}
           </label>

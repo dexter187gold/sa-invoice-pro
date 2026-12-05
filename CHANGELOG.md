@@ -1,3 +1,13 @@
+## 6.81.0
+
+### Added
+- Inbox Smart Suggest now uses Cloudflare AI (when signed in) to generate a polished ZA-tone WhatsApp reply from the pasted inbound message, prioritised above keyword patterns.
+- Pattern suggestions remain as fallback and secondary options (EN + AF).
+
+### Notes
+- Paste client WhatsApp in Inbox → Smart suggest → AI reply appears first when cloud login is active.
+- App version **6.81.0**.
+
 ## 6.80.0
 
 ### Added
