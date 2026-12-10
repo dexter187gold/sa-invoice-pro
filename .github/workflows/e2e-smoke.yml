@@ -18,7 +18,7 @@ jobs:
         run: |
           set -e
           if [ -f package-lock.json ]; then
-            npm ci || npm install --no-audit --no-fund
+            npm ci
           else
             echo "::warning::No package-lock.json — using npm install"
             npm install --no-audit --no-fund
