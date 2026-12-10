@@ -9,6 +9,7 @@ on:
       - 'package-lock.json'
       - 'version.json'
       - '.github/workflows/release.yml'
+      - 'scripts/**'
   workflow_dispatch:
     inputs:
       channel:
