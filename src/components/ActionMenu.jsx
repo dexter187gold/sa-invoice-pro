@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 /**
  * Modern action menu (⋯) — keyboard-safe, click-outside, mobile-friendly.
@@ -63,15 +64,15 @@ export default function ActionMenu({
             )
             if (item.to) {
               return (
-                <a
+                <Link
                   key={key}
-                  href={item.to}
+                  to={item.to}
                   role="menuitem"
                   className={`sa-action-menu__item ${item.danger ? 'is-danger' : ''}`}
                   onClick={() => setOpen(false)}
                 >
                   {content}
-                </a>
+                </Link>
               )
             }
             return (

@@ -1,11 +1,10 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
 import ActionMenu from './ActionMenu'
 
 /**
  * Page header action row — primary / secondary / overflow menu.
- * primary: { label, onClick, to, icon }
- * secondary: array of same
- * menu: ActionMenu items
+ * Uses react-router Link for in-app routes (no full reload).
  */
 export default function ActionToolbar({
   title,
@@ -18,16 +17,22 @@ export default function ActionToolbar({
   const renderBtn = (btn, variant) => {
     if (!btn) return null
     const cls = `btn btn-${variant || 'outline'} btn-sm sa-action-toolbar__btn`
+    const inner = (
+      <>
+        {btn.icon ? <span aria-hidden>{btn.icon}</span> : null}
+        {btn.label}
+      </>
+    )
     if (btn.to) {
       return (
-        <a key={btn.label} className={cls} href={btn.to}>
-          {btn.icon ? <span aria-hidden>{btn.icon}</span> : null} {btn.label}
-        </a>
+        <Link key={btn.label} className={cls} to={btn.to}>
+          {inner}
+        </Link>
       )
     }
     return (
       <button key={btn.label} type="button" className={cls} onClick={btn.onClick} disabled={btn.disabled}>
-        {btn.icon ? <span aria-hidden>{btn.icon}</span> : null} {btn.label}
+        {inner}
       </button>
     )
   }
