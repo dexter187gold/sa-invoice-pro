@@ -40,7 +40,7 @@ for (const f of files) {
   const rel = path.relative(srcRoot, f).replace(/\\/g, '/')
   const source = fs.readFileSync(f, 'utf8')
   exportMap.set(rel, exportsOf(source))
-  defaultExportMap.set(rel, /\bexport\s+default\b|\bexport\s*\{[^}]*\bas\s+default\b/s.test(source))
+  defaultExportMap.set(rel, /\bexport\s+default\b|\bexport\s*\{\s*default\s*(?:,|\})|\bexport\s*\{[^}]*\bas\s+default\b/s.test(source))
 }
 
 const importRe = /import\s+\{([^}]+)\}\s+from\s+['"](\.[^'"]+)['"]/g
