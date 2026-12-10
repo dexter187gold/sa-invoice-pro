@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { useLocation, useParams, useNavigate } from 'react-router-dom'
+import React, { useEffect, useState } from 'react'
+import { useLocation, useParams } from 'react-router-dom'
 import { formatMoney } from '../lib/money'
+import { applyClientApproval, jobReference } from '../lib/jobCardApproval'
 
 function cardStyle() {
   return {
@@ -48,10 +49,11 @@ function StatusPill({ status }) {
 export default function Portal() {
   const location = useLocation()
   const params = useParams()
-  const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [busyId, setBusyId] = useState(null)
+  const [msg, setMsg] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -59,7 +61,6 @@ export default function Portal() {
       setLoading(true)
       setError('')
       try {
-        // Portal payload may come from server, session, or embedded bootstrap
         const boot = typeof window !== 'undefined' ? window.__SA_PORTAL_DATA__ : null
         if (boot) {
           if (alive) setData(boot)
@@ -101,6 +102,57 @@ export default function Portal() {
     (t) => !['closed', 'resolved', 'cancelled'].includes(String(t.status || '').toLowerCase()),
   )
 
+  const decideJob = async (ticket, decision) => {
+    setBusyId(ticket.id)
+    setMsg('')
+    try {
+      const next = await applyClientApproval(ticket.id, decision, {
+        note: decision === 'approve' ? 'Client approved via portal' : 'Client rejected via portal',
+      })
+      setData((prev) => {
+        if (!prev) return prev
+        const list = (prev.tickets || prev.jobs || []).map((x) =>
+          String(x.id) === String(ticket.id) ? { ...x, ...next } : x,
+        )
+        return { ...prev, tickets: list, jobs: list }
+      })
+      setMsg(decision === 'approve' ? 'Job approved — now open on the desk.' : 'Job rejected — remains draft.')
+    } catch (e) {
+      try {
+        const qs = new URLSearchParams(location.search)
+        const token = qs.get('token') || params.token || localStorage.getItem('sa_portal_token') || ''
+        const base = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SYNC_API_URL) || ''
+        const url = base
+          ? `${base.replace(/\/$/, '')}/api/portal/${encodeURIComponent(token)}/jobs/${encodeURIComponent(ticket.id)}/approval`
+          : `/api/portal/${encodeURIComponent(token)}/jobs/${encodeURIComponent(ticket.id)}/approval`
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ decision, note: decision === 'approve' ? 'approved' : 'rejected' }),
+        })
+        if (!res.ok) throw new Error(e?.message || 'Approval failed')
+        setData((prev) => {
+          if (!prev) return prev
+          const list = (prev.tickets || prev.jobs || []).map((x) =>
+            String(x.id) === String(ticket.id)
+              ? {
+                  ...x,
+                  approvalStatus: decision === 'approve' ? 'approved' : 'rejected',
+                  status: decision === 'approve' ? 'open' : 'draft',
+                }
+              : x,
+          )
+          return { ...prev, tickets: list, jobs: list }
+        })
+        setMsg(decision === 'approve' ? 'Job approved.' : 'Job rejected.')
+      } catch (err) {
+        setMsg(err?.message || e?.message || 'Could not save decision')
+      }
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   if (loading) return <div style={{ padding: 24 }}>Loading portal…</div>
   if (error) return <div style={{ padding: 24 }}><h1>Client portal</h1><p>{error}</p></div>
 
@@ -111,6 +163,7 @@ export default function Portal() {
         <h1 style={{ margin: '4px 0' }}>Hello{client?.name ? `, ${client.name}` : ''}</h1>
         <p className="muted" style={{ margin: 0 }}>Invoices, quotes, and job history for your account.</p>
       </header>
+      {msg ? <div style={{ ...cardStyle(), marginBottom: 16 }}>{msg}</div> : null}
 
       <section style={{ marginBottom: 24 }}>
         <h2 style={{ fontSize: 18, margin: '0 0 12px' }}>Open invoices</h2>
@@ -161,11 +214,27 @@ export default function Portal() {
           <div key={t.id} style={cardStyle()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <strong>{t.title || t.subject || t.number || t.id}</strong>
-              <StatusPill status={t.status} />
+              <StatusPill status={t.approvalStatus === 'awaiting_client_approval' ? 'waiting' : t.status} />
             </div>
             <div style={{ fontSize: 13, opacity: 0.8, marginTop: 6 }}>
-              Job reference: {t.accountCode || t.id || '—'} · {t.jobType || 'Service'} · {formatDate(t.scheduledDate || t.createdAt)}
+              Job reference: {jobReference(t, client)} · {t.jobType || 'Service'} · {formatDate(t.scheduledDate || t.createdAt)}
             </div>
+            {t.approvalStatus === 'awaiting_client_approval' && (
+              <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-primary btn-sm" disabled={busyId === t.id} onClick={() => decideJob(t, 'approve')}>
+                  {busyId === t.id ? '…' : 'Approve job'}
+                </button>
+                <button type="button" className="btn btn-outline btn-sm" disabled={busyId === t.id} onClick={() => decideJob(t, 'reject')}>
+                  Reject
+                </button>
+              </div>
+            )}
+            {t.approvalStatus === 'approved' && (
+              <div style={{ fontSize: 12, marginTop: 8, color: '#059669' }}>You approved this job.</div>
+            )}
+            {t.approvalStatus === 'rejected' && (
+              <div style={{ fontSize: 12, marginTop: 8, color: '#b91c1c' }}>You rejected this job (draft on desk).</div>
+            )}
             {Array.isArray(t.attachments) && t.attachments.length > 0 && (
               <div style={{ marginTop: 12 }}>
                 <b style={{ fontSize: 13 }}>Job photos & documents</b>
