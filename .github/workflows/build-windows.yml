@@ -12,6 +12,7 @@ on:
       - 'vite.config.js'
       - 'index.html'
       - '.github/workflows/build-windows.yml'
+      - '.github/workflows/release.yml'
       - 'version.json'
 
 permissions:
