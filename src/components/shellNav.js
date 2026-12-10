@@ -4,6 +4,7 @@ const ROOT_NAV = [
   { to: '/invoices', label: 'Invoices', icon: '📄', section: 'money' },
   { to: '/clients', label: 'Clients', icon: '👤', section: 'clients' },
   { to: '/tickets', label: 'Job cards', icon: '🎫', section: 'jobs' },
+  { to: '/field', label: 'Technician', icon: '🔧', section: 'jobs' },
   { to: '/tickets/bill', label: 'Bill jobs', icon: '🧾', section: 'jobs' },
   { to: '/quotes', label: 'Quotes', icon: '📝', section: 'money' },
   { to: '/payments', label: 'Payments', icon: '💳', section: 'money' },
@@ -16,6 +17,7 @@ const ROOT_NAV = [
   { to: '/inbox', label: 'Messages', icon: '💬', section: 'home' },
   { to: '/accounting', label: 'Accounting', icon: '📒', section: 'books' },
   { to: '/settings', label: 'Settings', icon: '⚙️', section: 'settings' },
+  { to: '/privacy', label: 'Privacy & POPIA', icon: '🔒', section: 'settings' },
   { to: '/owner-console', label: 'Owner console', icon: '🛡️', section: 'settings' },
   { to: '/portal-admin', label: 'Client portal administration', icon: '👥', section: 'settings' },
   { to: '/license', label: 'License & plans', icon: '🔑', section: 'settings' },
@@ -40,41 +42,47 @@ const SECTION_NAV = {
     { to: '/quotes', label: 'Quotes', icon: '📝' },
     { to: '/tickets', label: 'Job cards', icon: '🎫' },
     { to: '/tickets/bill', label: 'Bill jobs', icon: '🧾' },
+    { to: '__root__', label: 'Main', icon: '☰', isRoot: true },
   ],
   clients: [
     { to: '/clients', label: 'Clients', icon: '👤', end: true },
-    { to: '/inbox', label: 'Messages', icon: '💬' },
-    { to: '/quotes', label: 'Quotes', icon: '📝' },
+    { to: '/privacy', label: 'Privacy & POPIA', icon: '🔒' },
+    { to: '__root__', label: 'Main', icon: '☰', isRoot: true },
   ],
   jobs: [
     { to: '/tickets', label: 'Job cards', icon: '🎫', end: true },
+    { to: '/field', label: 'Technician', icon: '🔧' },
     { to: '/tickets/bill', label: 'Bill jobs', icon: '🧾' },
     { to: '/products', label: 'Products', icon: '📦' },
+    { to: '__root__', label: 'Main', icon: '☰', isRoot: true },
   ],
   books: [
     { to: '/accounting', label: 'Accounting', icon: '📒', end: true },
     { to: '/expenses', label: 'Expenses', icon: '💸' },
-    { to: '/reports', label: 'Reports', icon: '📈' },
+    { to: '__root__', label: 'Main', icon: '☰', isRoot: true },
   ],
   settings: [
     { to: '/settings', label: 'Settings', icon: '⚙️', end: true },
-    { to: '/license', label: 'License', icon: '🔑' },
-    { to: '/support', label: 'Help', icon: '🛟' },
+    { to: '/privacy', label: 'Privacy & POPIA', icon: '🔒' },
+    { to: '/license', label: 'License & plans', icon: '🔑' },
+    { to: '/support', label: 'Help & support', icon: '🛟' },
     { to: '/about', label: 'About', icon: 'ⓘ' },
+    { to: '__root__', label: 'Main', icon: '☰', isRoot: true },
   ],
   tools: [
     { to: '/documents', label: 'Documents', icon: '📁', end: true },
     { to: '/content-studio', label: 'Content Studio', icon: '🧩' },
+    { to: '__root__', label: 'Main', icon: '☰', isRoot: true },
   ],
 }
 
 function sectionFromPath(pathname) {
   const p = String(pathname || '/')
-  if (p.startsWith('/tickets')) return 'jobs'
+  if (p.startsWith('/tickets') || p.startsWith('/field')) return 'jobs'
   if (p.startsWith('/invoices') || p.startsWith('/quotes') || p.startsWith('/payments') || p.startsWith('/wa-chase')) return 'money'
   if (p.startsWith('/clients')) return 'clients'
   if (p.startsWith('/accounting') || p.startsWith('/expenses') || p.startsWith('/petty') || p.startsWith('/payroll') || p.startsWith('/employees') || p.startsWith('/bank')) return 'books'
-  if (p.startsWith('/settings') || p.startsWith('/license') || p.startsWith('/support') || p.startsWith('/about') || p.startsWith('/owner')) return 'settings'
+  if (p.startsWith('/settings') || p.startsWith('/privacy') || p.startsWith('/license') || p.startsWith('/support') || p.startsWith('/about') || p.startsWith('/owner')) return 'settings'
   if (p.startsWith('/products')) return 'jobs'
   if (p.startsWith('/documents') || p.startsWith('/content-studio')) return 'tools'
   return 'home'
