@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import * as db from '../lib/db'
@@ -31,6 +31,11 @@ export default function Tickets() {
   })
   const [selectedId, setSelectedId] = useState(null)
   const [note, setNote] = useState('')
+  const [showCreate, setShowCreate] = useState(false)
+  const [form, setForm] = useState({
+    title: '', clientId: '', status: 'open', priority: 'normal',
+    siteAddress: '', scheduledDate: '', notes: '', labourAmount: '',
+  })
 
   const clientOf = useCallback((t) => (clients || []).find((c) => String(c.id) === String(t?.clientId)), [clients])
 
@@ -107,6 +112,34 @@ export default function Tickets() {
     await refresh()
   }
 
+  const createJob = async (e) => {
+    e?.preventDefault?.()
+    if (!form.title.trim()) return toast('Title required', 'error')
+    const payload = {
+      title: form.title.trim(),
+      clientId: form.clientId || '',
+      status: form.status || 'open',
+      priority: form.priority || 'normal',
+      siteAddress: form.siteAddress || '',
+      scheduledDate: form.scheduledDate || '',
+      notes: form.notes || '',
+      labourAmount: Number(form.labourAmount) || 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      statusHistory: [{ status: form.status || 'open', at: new Date().toISOString(), note: 'Created' }],
+    }
+    try {
+      const added = await db.add(STORES.tickets, payload)
+      setForm({ title: '', clientId: '', status: 'open', priority: 'normal', siteAddress: '', scheduledDate: '', notes: '', labourAmount: '' })
+      setShowCreate(false)
+      setSelectedId(added?.id || added)
+      await refresh()
+      toast('Job card created', 'success')
+    } catch (err) {
+      toast(err?.message || 'Could not create job', 'error')
+    }
+  }
+
   const setViewMode = (v) => {
     setView(v)
     try { localStorage.setItem('sa_ticket_view', v) } catch {}
@@ -117,16 +150,67 @@ export default function Tickets() {
       <div className="page-header sa-action-toolbar">
         <div className="sa-action-toolbar__titles">
           <h1 className="sa-action-toolbar__title">Job cards</h1>
-          <p className="sa-action-toolbar__sub">Kanban · Snipe → Invoice · Archive history (status never deletes)</p>
+          <p className="sa-action-toolbar__sub">Kanban · New job · Snipe → Invoice · Archive history (status never deletes)</p>
         </div>
         <div className="sa-action-toolbar__actions">
           <Link className="btn btn-outline btn-sm" to="/field">Technician</Link>
           <Link className="btn btn-outline btn-sm" to="/tickets/bill">Multi-job bill</Link>
-          <Link className="btn btn-primary btn-sm" to="/clients">Clients</Link>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? 'Close form' : 'New job'}
+          </button>
+          <Link className="btn btn-outline btn-sm" to="/clients">Clients</Link>
         </div>
       </div>
 
       <PageInsightsBar page="tickets" />
+
+      {showCreate && (
+        <form className="card form-grid" onSubmit={createJob} style={{ marginBottom: 16, padding: 14 }}>
+          <h3 style={{ margin: 0, gridColumn: '1 / -1' }}>New job card</h3>
+          <div>
+            <label className="label">Title *</label>
+            <input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required placeholder="e.g. Transformer oil service" />
+          </div>
+          <div>
+            <label className="label">Client</label>
+            <select className="input" value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
+              <option value="">— Select —</option>
+              {(clients || []).map((c) => (
+                <option key={c.id} value={c.id}>{c.accountCode ? `${c.accountCode} · ` : ''}{c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label">Priority</label>
+            <select className="input" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
+              <option value="low">Low</option>
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+              <option value="critical">Critical</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Scheduled date</label>
+            <input className="input" type="date" value={form.scheduledDate} onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">Site / location</label>
+            <input className="input" value={form.siteAddress} onChange={(e) => setForm({ ...form, siteAddress: e.target.value })} placeholder="Address or GPS note" />
+          </div>
+          <div>
+            <label className="label">Labour amount (R)</label>
+            <input className="input" type="number" min="0" step="0.01" value={form.labourAmount} onChange={(e) => setForm({ ...form, labourAmount: e.target.value })} />
+          </div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <label className="label">Notes</label>
+            <input className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="submit" className="btn btn-primary">Create job</button>
+            <button type="button" className="btn btn-outline" onClick={() => setShowCreate(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, alignItems: 'center' }}>
         <SearchInput value={q} onChange={setQ} placeholder="Search jobs…" />
@@ -148,7 +232,7 @@ export default function Tickets() {
           <option value="archive">Archive (history)</option>
           <option value="all">All jobs</option>
         </select>
-        <div className="btn-group" style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'flex', gap: 4 }}>
           <button type="button" className={`btn btn-sm ${view === 'kanban' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setViewMode('kanban')}>Board</button>
           <button type="button" className={`btn btn-sm ${view === 'list' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setViewMode('list')}>List</button>
         </div>
@@ -157,7 +241,7 @@ export default function Tickets() {
       {!list.length ? (
         <EmptyState
           title={archiveView === 'archive' ? 'No archived jobs' : 'No active jobs'}
-          hint={archiveView === 'archive' ? 'Resolved, closed, and billed jobs land here.' : 'Create work from Technician mode or restore All view.'}
+          hint={archiveView === 'archive' ? 'Resolved, closed, and billed jobs land here.' : 'Use New job or Technician mode.'}
         />
       ) : view === 'kanban' ? (
         <div className="kanban" style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 8 }}>
@@ -185,7 +269,7 @@ export default function Tickets() {
                       {t.invoiceNumber ? ` · ${t.invoiceNumber}` : ''}
                       {isArchivedTicket(t) ? ' · Archived' : ''}
                     </div>
-                    <div style={{ marginTop: 8, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <div style={{ marginTop: 8 }}>
                       <span
                         className="btn btn-outline btn-sm"
                         onClick={(e) => { e.stopPropagation(); bill(t) }}
