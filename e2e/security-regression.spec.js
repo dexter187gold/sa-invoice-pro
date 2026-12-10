@@ -6,7 +6,7 @@ const DEVICE_KEYS = ['licenseKey', 'licenseMeta', 'activationToken', 'licenseOff
 async function readSettings(page) {
   return page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open('SAInvoicePro_v2', 7)
+      const req = indexedDB.open('SAInvoicePro_v2')
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => reject(req.error)
     })
@@ -26,7 +26,7 @@ test.describe('Security regression — device entitlement and profile access', (
     await seedIndexedDbCompany(page)
     await page.evaluate(async (keys) => {
       const db = await new Promise((resolve, reject) => {
-        const req = indexedDB.open('SAInvoicePro_v2', 7)
+        const req = indexedDB.open('SAInvoicePro_v2')
         req.onsuccess = () => resolve(req.result)
         req.onerror = () => reject(req.error)
       })
@@ -76,7 +76,7 @@ test.describe('Security regression — device entitlement and profile access', (
 
     await page.waitForFunction(async () => {
       const db = await new Promise((resolve, reject) => {
-        const req = indexedDB.open('SAInvoicePro_v2', 7)
+        const req = indexedDB.open('SAInvoicePro_v2')
         req.onsuccess = () => resolve(req.result)
         req.onerror = () => reject(req.error)
       })
