@@ -1,9 +1,11 @@
 /**
- * POPIA-oriented data subject export — package of personal data held locally.
+ * POPIA data-subject export + local erase helpers.
  */
 import * as db from './db.js'
 import { STORES } from './db.js'
 import { APP_VERSION } from '../config.js'
+import { anonymizeClientRecord, downloadJson } from './popia.js'
+import { softDelete } from './recycleBin.js'
 
 export async function buildPopiaExportPackage({ clientId } = {}) {
   const company = await db.getCompany().catch(() => null)
@@ -13,7 +15,9 @@ export async function buildPopiaExportPackage({ clientId } = {}) {
   const tickets = (await db.getAll(STORES.tickets)) || []
   const payments = (await db.getAll(STORES.payments)) || []
   let employees = []
-  try { employees = (await db.getAll(STORES.employees)) || [] } catch {}
+  try {
+    employees = (await db.getAll(STORES.employees)) || []
+  } catch {}
 
   const filterClient = (rows) =>
     clientId ? rows.filter((r) => String(r.clientId) === String(clientId)) : rows
@@ -23,9 +27,10 @@ export async function buildPopiaExportPackage({ clientId } = {}) {
     exportedAt: new Date().toISOString(),
     appVersion: APP_VERSION,
     controller: {
-      name: company?.name || '',
-      email: company?.email || '',
-      phone: company?.phone || '',
+      name: company?.name || null,
+      email: company?.email || null,
+      phone: company?.phone || null,
+      vatNumber: company?.vatNumber || null,
     },
     subjects: {
       clients: clientId ? clients.filter((c) => String(c.id) === String(clientId)) : clients,
@@ -36,7 +41,7 @@ export async function buildPopiaExportPackage({ clientId } = {}) {
       employees: clientId ? [] : employees,
     },
     notice:
-      'This package is generated from local workspace data for POPIA access/portability requests. Review before sharing.',
+      'Generated from local workspace data for POPIA access/portability. Review before sharing. Not legal advice.',
   }
 }
 
@@ -46,8 +51,35 @@ export async function downloadPopiaExport(opts = {}) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `popia-export-${new Date().toISOString().slice(0, 10)}.json`
+  a.download = `popia-export-${opts.clientId || 'workspace'}-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 4000)
+  return pack
+}
+
+export async function eraseClientSubject(clientId, { anonymize = true } = {}) {
+  const id = String(clientId)
+  const client = await db.get(STORES.clients, id)
+  if (!client) throw new Error('Client not found')
+  if (anonymize) {
+    await db.put(STORES.clients, anonymizeClientRecord(client))
+    return { mode: 'anonymized', id }
+  }
+  await softDelete(STORES.clients, id, { reason: 'popia-erase-request' })
+  return { mode: 'soft-deleted', id }
+}
+
+export async function downloadClientPopiaPack(client, ctx) {
+  const id = String(client?.id)
+  const pack = {
+    exportType: 'popia-client-pack',
+    exportedAt: new Date().toISOString(),
+    client,
+    invoices: (ctx?.invoices || []).filter((i) => String(i.clientId) === id),
+    tickets: (ctx?.tickets || []).filter((t) => String(t.clientId) === id),
+    payments: (ctx?.payments || []).filter((p) => String(p.clientId) === id),
+    quotes: (ctx?.quotes || []).filter((q) => String(q.clientId) === id),
+  }
+  downloadJson(`popia-client-${client.accountCode || client.id}-${new Date().toISOString().slice(0, 10)}.json`, pack)
   return pack
 }
