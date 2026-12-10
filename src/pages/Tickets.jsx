@@ -3,14 +3,14 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import * as db from '../lib/db'
 import { STORES } from '../lib/db'
-import { setTicketStatus as transitionTicket, sortTickets, invoiceFromTicket, softDeleteTicket } from '../lib/ticketActions'
+import { setTicketStatus as transitionTicket, sortTickets, invoiceFromTicket, softDeleteTicket, nextStatuses, canTransition } from '../lib/ticketActions'
 import { isArchivedTicket, filterByArchiveView } from '../lib/recordArchive'
 import { ticketLabel } from '../lib/statusLabels'
 import { PageFade, SearchInput, EmptyState, formatDateZA } from '../components/ui'
 import PageInsightsBar from '../components/PageInsightsBar'
 import ActionMenu from '../components/ActionMenu'
 import { printJobSlip, buildJobCardPdf } from '../lib/ticketPrint'
-import { requestClientApproval } from '../lib/jobCardApproval'
+import { requestClientApproval, jobReference } from '../lib/jobCardApproval'
 import { shareFilesWithCaption } from '../lib/pdfOpen'
 
 const STATUSES = [
@@ -50,7 +50,7 @@ export default function Tickets() {
       const qq = q.trim().toLowerCase()
       rows = rows.filter((t) => {
         const c = clientOf(t)
-        const hay = [t.title, t.status, t.priority, c?.name, c?.accountCode, t.invoiceNumber, t.siteAddress]
+        const hay = [t.title, t.status, t.priority, c?.name, c?.accountCode, t.invoiceNumber, t.siteAddress, jobReference(t, c)]
           .filter(Boolean).join(' ').toLowerCase()
         return hay.includes(qq)
       })
@@ -78,15 +78,7 @@ export default function Tickets() {
       await refresh()
       toast('Status → ' + ticketLabel(status) + (['resolved', 'closed'].includes(status) ? ' — Archive history' : ''), 'success')
     } catch (e) {
-      try {
-        const { withTicketArchivePatch } = await import('../lib/recordArchive.js')
-        const next = withTicketArchivePatch(t, { status, note: note || undefined, reason: 'status-archive' })
-        await db.put(STORES.tickets, next)
-        await refresh()
-        toast('Status → ' + ticketLabel(status), 'success')
-      } catch (err) {
-        toast(err?.message || e?.message || 'Status failed', 'error')
-      }
+      toast(e?.message || 'Status failed', 'error')
     }
   }
 
@@ -171,6 +163,21 @@ export default function Tickets() {
     }
   }
 
+  const cancelApproval = async (job) => {
+    try {
+      await db.put(STORES.tickets, {
+        ...job,
+        approvalStatus: null,
+        status: job.status === 'draft' ? 'open' : job.status,
+        updatedAt: new Date().toISOString(),
+      })
+      await refresh()
+      toast('Client approval cancelled — job back on desk', 'success')
+    } catch (e) {
+      toast(e?.message || 'Could not cancel approval', 'error')
+    }
+  }
+
   const setViewMode = (v) => {
     setView(v)
     try { localStorage.setItem('sa_ticket_view', v) } catch {}
@@ -181,7 +188,7 @@ export default function Tickets() {
       <div className="page-header sa-action-toolbar">
         <div className="sa-action-toolbar__titles">
           <h1 className="sa-action-toolbar__title">Job cards</h1>
-          <p className="sa-action-toolbar__sub">Kanban · Print · PDF · Client approval · Snipe · Archive</p>
+          <p className="sa-action-toolbar__sub">Status machine · Print · PDF · Client approval · Account-code refs</p>
         </div>
         <div className="sa-action-toolbar__actions">
           <Link className="btn btn-outline btn-sm" to="/field">Technician</Link>
@@ -296,7 +303,7 @@ export default function Tickets() {
                   >
                     <strong style={{ fontSize: 14 }}>{t.title || 'Job'}</strong>
                     <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                      {clientOf(t)?.name || '—'} · {t.priority || 'normal'}
+                      {jobReference(t, clientOf(t))} · {clientOf(t)?.name || '—'} · {t.priority || 'normal'}
                       {t.invoiceNumber ? ` · ${t.invoiceNumber}` : ''}
                       {isArchivedTicket(t) ? ' · Archived' : ''}
                     </div>
@@ -323,7 +330,7 @@ export default function Tickets() {
             >
               <strong>{t.title || 'Job'}</strong>
               <div className="muted" style={{ fontSize: 12 }}>
-                {ticketLabel(t.status)} · {clientOf(t)?.name || '—'}{isArchivedTicket(t) ? ' · Archived' : ''}
+                {jobReference(t, clientOf(t))} · {ticketLabel(t.status)} · {clientOf(t)?.name || '—'}{isArchivedTicket(t) ? ' · Archived' : ''}
               </div>
             </button>
           ))}
@@ -341,7 +348,7 @@ export default function Tickets() {
                 {detail.invoiceNumber ? ` · ${detail.invoiceNumber}` : ''}
               </p>
               <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
-                {clientOf(detail)?.name || detail.contactName || '—'} · {formatDateZA(detail.createdAt)}
+                {jobReference(detail, clientOf(detail))} · {clientOf(detail)?.name || detail.contactName || '—'} · {formatDateZA(detail.createdAt)}
               </p>
             </div>
             <ActionMenu
@@ -350,26 +357,35 @@ export default function Tickets() {
               items={[
                 { id: 'bill', label: detail.invoiceId ? 'Open / re-bill' : 'Snipe → Invoice', onClick: () => bill(detail) },
                 detail.invoiceId ? { id: 'inv', label: 'Open invoice', to: `/invoices/${detail.invoiceId}` } : null,
-                { id: 'print', label: 'Print job card', hint: 'Printable slip', onClick: () => printJob(detail) },
-                { id: 'pdf', label: 'Share PDF', hint: 'WhatsApp / files', onClick: () => shareJobPdf(detail) },
-                { id: 'approve', label: 'Request client approval', hint: 'Client must approve via portal', onClick: () => requestApproval(detail) },
-                { id: 'hide', label: 'Hide from portal', hint: 'Client will not see this job', onClick: () => hideFromPortal(detail) },
-                { id: 'del', label: 'Delete', danger: true, hint: 'Recycle bin', onClick: () => remove(detail.id) },
+                { id: 'print', label: 'Print job card', onClick: () => printJob(detail) },
+                { id: 'pdf', label: 'Share PDF', onClick: () => shareJobPdf(detail) },
+                { id: 'approve', label: 'Request client approval', onClick: () => requestApproval(detail) },
+                detail.approvalStatus === 'awaiting_client_approval'
+                  ? { id: 'cancel-appr', label: 'Cancel client approval', onClick: () => cancelApproval(detail) }
+                  : null,
+                { id: 'hide', label: 'Hide from portal', onClick: () => hideFromPortal(detail) },
+                { id: 'del', label: 'Delete', danger: true, onClick: () => remove(detail.id) },
               ].filter(Boolean)}
             />
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {STATUSES.map((s) => (
+            {STATUSES.filter((s) => s.id === (detail.status || 'open') || canTransition(detail.status || 'open', s.id)).map((s) => (
               <button
                 key={s.id}
                 type="button"
                 className={`btn btn-sm ${detail.status === s.id ? 'btn-primary' : 'btn-outline'}`}
+                disabled={detail.approvalStatus === 'awaiting_client_approval' && s.id !== (detail.status || '')}
+                title={detail.approvalStatus === 'awaiting_client_approval' ? 'Awaiting client approval on portal' : ''}
                 onClick={() => setStatus(detail, s.id)}
               >
                 {s.label}
               </button>
             ))}
           </div>
+          <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+            Allowed next: {(nextStatuses(detail.status || 'open') || []).map((id) => ticketLabel(id)).join(' · ') || '—'}
+            {detail.approvalStatus === 'awaiting_client_approval' ? ' · Portal approval pending' : ''}
+          </p>
           <div>
             <label className="label">Note on status change</label>
             <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note…" />
@@ -384,9 +400,6 @@ export default function Tickets() {
             <button type="button" className="btn btn-outline btn-sm" onClick={() => requestApproval(detail)}>Client approval</button>
             <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(detail.id)}>Delete</button>
           </div>
-          <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-            Resolve/Close archives for history. Client approval: Approve → open · Reject → draft.
-          </p>
         </div>
       )}
     </PageFade>
