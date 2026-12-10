@@ -66,6 +66,8 @@ for (const rel of [
   'src/lib/db.js',
   'src/lib/backupImport.js',
   'src/worker.js',
+  'package.json',
+  'version.json',
   '.github/workflows/e2e-smoke.yml',
 ]) {
   const p = path.join(root, rel)
