@@ -49,6 +49,8 @@ import Support from './pages/Support'
 import About from './pages/About'
 import Roadmap from './pages/Roadmap'
 import Inbox from './pages/Inbox'
+import TechnicianMode from './pages/TechnicianMode'
+import Privacy from './pages/Privacy'
 import Portal from './pages/Portal'
 import { ErrorBoundary } from './components/ui'
 import RoleGate from './components/RoleGate'
@@ -96,8 +98,8 @@ export default function App() {
       <ScrollToTop />
       <ToastHost />
       <InstallPrompt />
-      <MaintenanceBanner />
       <LegalConsent />
+      <MaintenanceBanner />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/setup" element={<Setup />} />
@@ -120,6 +122,8 @@ export default function App() {
                 <Route path="/quotes/new" element={<QuoteEdit />} />
                 <Route path="/quotes/:id/edit" element={<QuoteEdit />} />
                 <Route path="/tickets" element={<Tickets />} />
+                <Route path="/field" element={<TechnicianMode />} />
+                <Route path="/privacy" element={<Privacy />} />
                 <Route path="/tickets/bill" element={<MultiJobInvoice />} />
                 <Route path="/products" element={<Products />} />
                 <Route path="/expenses" element={<Expenses />} />
