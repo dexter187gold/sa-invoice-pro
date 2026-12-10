@@ -35,17 +35,38 @@ function exportsOf(text) {
 
 const files = walk(srcRoot)
 const exportMap = new Map()
+const defaultExportMap = new Map()
 for (const f of files) {
   const rel = path.relative(srcRoot, f).replace(/\\/g, '/')
-  exportMap.set(rel, exportsOf(fs.readFileSync(f, 'utf8')))
+  const source = fs.readFileSync(f, 'utf8')
+  exportMap.set(rel, exportsOf(source))
+  defaultExportMap.set(rel, /\bexport\s+default\b|\bexport\s*\{[^}]*\bas\s+default\b/s.test(source))
 }
 
 const importRe = /import\s+\{([^}]+)\}\s+from\s+['"](\.[^'"]+)['"]/g
+const defaultImportRe = /import\s+([A-Za-z_$][\w$]*)\s+from\s+['"](\.[^'"]+)['"]/g
 let errors = 0
 for (const f of files) {
   const text = fs.readFileSync(f, 'utf8')
   const fromRel = path.relative(srcRoot, f).replace(/\\/g, '/')
   let m
+  while ((m = defaultImportRe.exec(text))) {
+    const spec = m[2]
+    const base = path.dirname(f)
+    const joined = path.join(base, spec)
+    const candidates = path.extname(joined)
+      ? [joined]
+      : [joined + '.js', joined + '.jsx', joined + '.mjs', path.join(joined, 'index.js')]
+    for (const c of candidates) {
+      const rel = path.relative(srcRoot, path.resolve(c)).replace(/\\/g, '/')
+      if (!exportMap.has(rel)) continue
+      if (!defaultExportMap.get(rel)) {
+        console.error(`[export-check] ${fromRel} default-imports from ${rel} — no default export`)
+        errors++
+      }
+      break
+    }
+  }
   while ((m = importRe.exec(text))) {
     const names = m[1].split(',').map((s) => s.trim().split(/\s+as\s+/)[0].trim()).filter(Boolean)
     const spec = m[2]
