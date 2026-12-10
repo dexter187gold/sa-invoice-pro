@@ -42,22 +42,40 @@ import './styles.white-label.css'
 import './styles.layout-traditional.css'
 import './styles.responsive-2027.css'
 
-initFont()
-loadSavedTheme()
-loadSavedBusinessType()
-applyWhiteLabel(loadWhiteLabel())
-applyUiLayoutOnBoot()
-registerPwa()
+try { loadSavedTheme() } catch {}
+try { loadSavedBusinessType() } catch {}
+try { registerPwa() } catch {}
+try { applyWhiteLabel(loadWhiteLabel()) } catch {}
+try { initFont() } catch {}
+try { applyUiLayoutOnBoot() } catch {}
+try {
+  ;(async () => {
+    try {
+      const r = await applyPaystackReturnFromUrl()
+      const flushed = await flushPendingPaystackRefs()
+      const path = r?.deepLink || flushed?.deepLink
+      if (path && typeof location !== 'undefined') {
+        const here = location.pathname || ''
+        if (!here.startsWith('/invoices/')) {
+          location.assign(path)
+        }
+      }
+    } catch (e) {
+      console.warn('[paystack] return apply', e)
+    }
+  })()
+} catch {}
 
 try {
-  applyPaystackReturnFromUrl()
-  flushPendingPaystackRefs()
-} catch (e) {
-  console.warn('[paystack] boot apply', e)
-}
+  document.documentElement.style.visibility = 'visible'
+  if (document.body) {
+    document.body.style.visibility = 'visible'
+    document.body.style.opacity = '1'
+  }
+} catch {}
 
-const root = document.getElementById('root')
-createRoot(root).render(
+const root = createRoot(document.getElementById('root'))
+root.render(
   <React.StrictMode>
     <BrowserRouter>
       <AppProvider>
