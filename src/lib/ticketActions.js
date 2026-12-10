@@ -6,29 +6,71 @@ import { STORES } from './db'
 import { withTicketArchivePatch, isTerminalTicketStatus } from './recordArchive.js'
 
 export const TICKET_FLOW = {
-  open: ['in_progress', 'waiting', 'closed'],
+  // Client-approval path uses draft; desk work starts at open
+  draft: ['open', 'closed'],
+  open: ['in_progress', 'waiting', 'closed', 'draft'],
   in_progress: ['waiting', 'resolved', 'open'],
-  waiting: ['in_progress', 'resolved', 'closed'],
+  waiting: ['in_progress', 'resolved', 'closed', 'open'],
   resolved: ['closed', 'open'],
   closed: ['open'],
+  // Legacy aliases normalized in normalizeTicketStatus()
+  new: ['open', 'in_progress', 'closed'],
+  diagnosing: ['in_progress', 'waiting', 'open'],
+  waiting_parts: ['in_progress', 'waiting', 'open'],
+  ready: ['resolved', 'closed', 'in_progress'],
+}
+
+/** Map legacy / alias statuses onto the core machine */
+export function normalizeTicketStatus(status) {
+  const s = String(status || 'open').toLowerCase()
+  const map = {
+    new: 'open',
+    diagnosing: 'in_progress',
+    waiting_parts: 'waiting',
+    ready: 'resolved',
+    cancelled: 'closed',
+    done: 'resolved',
+    complete: 'resolved',
+  }
+  return map[s] || s
+}
+
+export function nextStatuses(current) {
+  const key = normalizeTicketStatus(current)
+  const raw = TICKET_FLOW[current] || TICKET_FLOW[key] || TICKET_FLOW.open
+  return [...new Set(raw || [])]
+}
+
+export function canTransition(from, to) {
+  if (!to || from === to) return true
+  const f = normalizeTicketStatus(from)
+  const t = normalizeTicketStatus(to)
+  if (f === t) return true
+  const allowed = TICKET_FLOW[from] || TICKET_FLOW[f] || TICKET_FLOW.open
+  return allowed.includes(to) || allowed.includes(t) || (TICKET_FLOW[f] || []).includes(t)
+}
+
+/** Human-readable transition matrix for docs / UI hints */
+export function describeTicketFlow() {
+  return Object.entries(TICKET_FLOW)
+    .filter(([k]) => !['new', 'diagnosing', 'waiting_parts', 'ready'].includes(k))
+    .map(([from, to]) => ({ from, to }))
 }
 
 export const PRIORITY_ORDER = { critical: 0, high: 1, normal: 2, low: 3 }
 
-export function nextStatuses(current) {
-  return TICKET_FLOW[current] || TICKET_FLOW.open
-}
-
-export function canTransition(from, to) {
-  return nextStatuses(from).includes(to)
-}
-
-export async function setTicketStatus(ticketId, status, note) {
+export async function setTicketStatus(ticketId, status, note, { force = false } = {}) {
   const store = STORES.tickets || 'tickets'
   const t = await db.get(store, ticketId)
   if (!t) throw new Error('Ticket not found')
-  if (t.status && !canTransition(t.status, status) && t.status !== status) {
-    console.warn(`Ticket ${ticketId}: ${t.status} → ${status} (non-standard)`)
+  const from = t.status || 'open'
+  if (!force && from !== status && !canTransition(from, status)) {
+    const allowed = nextStatuses(from).join(', ') || 'none'
+    throw new Error(`Cannot move job from "${from}" to "${status}". Allowed: ${allowed}`)
+  }
+  // Block desk jumps while waiting on client approval (unless force)
+  if (!force && t.approvalStatus === 'awaiting_client_approval' && status !== 'draft' && status !== from) {
+    throw new Error('Job is awaiting client approval — approve/reject on portal, or cancel approval first')
   }
   // Resolved/closed are archived for history — never deleted by status change
   const patch = withTicketArchivePatch(t, {
@@ -38,6 +80,10 @@ export async function setTicketStatus(ticketId, status, note) {
   })
   if (status === 'open' || status === 'in_progress') {
     patch.reopenedAt = new Date().toISOString()
+  }
+  if (status === 'open' && t.approvalStatus === 'awaiting_client_approval' && force) {
+    patch.approvalStatus = 'approved'
+    patch.approvalDecidedAt = new Date().toISOString()
   }
   await db.put(store, patch)
   return patch
@@ -79,8 +125,8 @@ export function sortTickets(list, mode = 'updated') {
   if (mode === 'priority') {
     arr.sort((a, b) => (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9))
   } else if (mode === 'status') {
-    const order = ['open', 'in_progress', 'waiting', 'resolved', 'closed']
-    arr.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))
+    const order = ['draft', 'open', 'in_progress', 'waiting', 'resolved', 'closed']
+    arr.sort((a, b) => order.indexOf(normalizeTicketStatus(a.status)) - order.indexOf(normalizeTicketStatus(b.status)))
   } else {
     arr.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
   }
