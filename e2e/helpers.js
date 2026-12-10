@@ -145,9 +145,9 @@ export async function seedIndexedDbCompany(page) {
   }
   await page.evaluate(async () => {
     const company = { id: 'main', name: 'E2E Repair Bench', email: 'bench@test.local' }
-    // Must match src/lib/db.js DB_VERSION (currently 7) or seed throws VersionError.
+    // Open the current schema without pinning the test to a hard-coded version.
     await new Promise((resolve, reject) => {
-      const req = indexedDB.open('SAInvoicePro_v2', 7)
+      const req = indexedDB.open('SAInvoicePro_v2')
       req.onerror = () => reject(req.error)
       req.onupgradeneeded = (e) => {
         const d = e.target.result
