@@ -1,18 +1,18 @@
 import React, { useState } from 'react'
-import { THEMES, applyTheme } from '../lib/themes'
+import { THEMES, applyTheme, resolveThemeId } from '../lib/themes'
 import FontPicker from './FontPicker'
 
 export default function ThemePicker({ setTheme, toast }) {
   const [themeId, setThemeId] = useState(() => {
-    try { return localStorage.getItem('sa_global_theme') || 'sniper' } catch { return 'sniper' }
+    try { return resolveThemeId(localStorage.getItem('sa_global_theme') || 'light') } catch { return 'light' }
   })
   return (
     <div>
-      <h3 style={{ marginTop: 0 }}>Global themes</h3>
+      <h3 style={{ marginTop: 0 }}>Appearance</h3>
       <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
-        Pick a look for the whole desk. Light / Daylight for bright rooms; Sniper or Midnight for dark UI.
+        Two standard looks only: Light for daytime desks, Dark for evening work. Previous colour packs are archived in code for restore if needed.
       </p>
-      <div className="theme-grid" style={{ marginBottom: 16 }}>
+      <div className="theme-grid" style={{ marginBottom: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
         {THEMES.map((th) => (
           <button
             key={th.id}
@@ -21,7 +21,7 @@ export default function ThemePicker({ setTheme, toast }) {
             onClick={() => {
               applyTheme(th.id)
               setThemeId(th.id)
-              setTheme?.(th.id === 'light' || th.id === 'sand' ? 'light' : th.id === 'sniper' ? 'sniper' : 'dark')
+              setTheme?.(th.id)
               toast?.('Theme: ' + th.label, 'success')
             }}
             style={{ ['--t1']: th.vars['--bg'], ['--t2']: th.vars['--green'] }}

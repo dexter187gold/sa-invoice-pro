@@ -1,0 +1,17 @@
+/* SA Invoice Pro — desktop/mobile polish 2027 */
+@media (max-width: 768px) {
+  .page-header { flex-direction: column; align-items: stretch; gap: 10px; }
+  .page-header .btn, .ticket-toolbar .btn { width: 100%; }
+  .ticket-split { grid-template-columns: 1fr !important; }
+  .ticket-detail { order: -1; }
+  .kanban { flex-direction: column; overflow-x: visible; }
+  .kanban-col { min-width: 100%; }
+  .form-grid { grid-template-columns: 1fr !important; }
+  .data-table-wrap, table.DataTable, .DataTable { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .theme-grid { grid-template-columns: 1fr 1fr !important; }
+  input.input, select.input, textarea.input, .select { font-size: 16px; }
+}
+
+@media (min-width: 769px) {
+  .ticket-split { display: grid; grid-template-columns: 1fr minmax(280px, 360px); gap: 16px; align-items: start; }
+}
