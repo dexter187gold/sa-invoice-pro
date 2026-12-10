@@ -6,7 +6,7 @@ const BASIC_PATHS = new Set([
   '/products', '/payments', '/license', '/support', '/about', '/settings', '/content-studio',
 ])
 
-const TRIAL_PATHS = new Set(['/clients', '/invoices', '/quotes', '/content-studio', '/tickets', '/field', '/privacy'])
+const TRIAL_PATHS = new Set(['/clients', '/invoices', '/quotes'])
 
 const PLAN_FEATURES = {
   solo: new Set([
@@ -40,7 +40,7 @@ export function canAccessPath(pathname, status, isOwner = false) {
   if (path.startsWith('/portal/')) path = '/portal'
   if (OWNER_ONLY.has(path)) return !!isOwner
   if (path === '/content-studio') return true
-  if (path === '/field' || path === '/privacy') return true
+  if (path === '/privacy') return true
 
   if (status?.licensed) {
     if (path === '/license' || path === '/support' || path === '/about' || path === '/settings' || path === '/privacy') return true
