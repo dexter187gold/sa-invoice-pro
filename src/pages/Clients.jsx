@@ -32,7 +32,8 @@ export default function Clients() {
   const [lastPortal, setLastPortal] = useState(null)
   const [mergeTargetId, setMergeTargetId] = useState('')
   const mergeTargetRef = useRef('')
-  const [form, setForm] = useState({ name: '', email: '', phone: '', company: '', notes: '', tags: [], accountCategory: 'individual', paymentTerms: 'Due on receipt', creditLimit: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', company: '', notes: '', tags: [], accountCategory: 'individual', paymentTerms: 'Due on receipt', creditLimit: '', accountCode: '' })
+  const [editingId, setEditingId] = useState(null)
 
   const balanceByClient = useMemo(() => {
     const map = {}
@@ -48,15 +49,50 @@ export default function Clients() {
     rows = rows.filter((c) => matchesQuery(
       { ...c, tagsJoined: normalizeTags(c.tags).join(' ') },
       q,
-      ['name', 'email', 'phone', 'company', 'notes', 'tagsJoined', 'accountCategory', 'paymentTerms'],
+      ['name', 'email', 'phone', 'company', 'notes', 'tagsJoined', 'accountCategory', 'paymentTerms', 'accountCode'],
     ))
     return rows
   }, [clients, q, tagFilter, categoryFilter])
 
+  const emptyForm = () => ({ name: '', email: '', phone: '', company: '', notes: '', tags: [], accountCategory: 'individual', paymentTerms: 'Due on receipt', creditLimit: '', accountCode: '' })
+
+  const openEdit = (c) => {
+    setEditingId(c.id)
+    setForm({
+      name: c.name || '',
+      email: c.email || '',
+      phone: c.phone || '',
+      company: c.company || '',
+      notes: c.notes || '',
+      tags: normalizeTags(c.tags),
+      accountCategory: c.accountCategory || 'individual',
+      paymentTerms: c.paymentTerms || 'Due on receipt',
+      creditLimit: c.creditLimit != null ? String(c.creditLimit) : '',
+      accountCode: c.accountCode || '',
+    })
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }) } catch {}
+  }
+
+  const cancelEdit = () => {
+    setEditingId(null)
+    setForm(emptyForm())
+  }
+
+  const nextAccountCode = () => {
+    const used = new Set((clients || []).map((c) => String(c.accountCode || '').toUpperCase()).filter(Boolean))
+    let n = (clients || []).length + 1
+    for (let i = 0; i < 9999; i++) {
+      const code = 'C' + String(n).padStart(4, '0')
+      if (!used.has(code)) return code
+      n++
+    }
+    return 'C' + String(Date.now()).slice(-4)
+  }
+
   const save = async (e) => {
     e.preventDefault()
     if (!form.name.trim()) return toast('Name required', 'error')
-    await db.add(STORES.clients, {
+    const payload = {
       name: form.name.trim(),
       email: form.email || '',
       phone: form.phone || '',
@@ -66,10 +102,20 @@ export default function Clients() {
       accountCategory: form.accountCategory || 'individual',
       paymentTerms: form.paymentTerms || 'Due on receipt',
       creditLimit: Math.max(0, Number(form.creditLimit) || 0),
-    })
-    setForm({ name: '', email: '', phone: '', company: '', notes: '', tags: [], accountCategory: 'individual', paymentTerms: 'Due on receipt', creditLimit: '' })
+      accountCode: (form.accountCode || '').trim().toUpperCase() || nextAccountCode(),
+      updatedAt: new Date().toISOString(),
+    }
+    if (editingId) {
+      const prev = (clients || []).find((c) => String(c.id) === String(editingId))
+      await db.put(STORES.clients, { ...(prev || {}), ...payload, id: editingId })
+      toast('Client updated', 'success')
+    } else {
+      await db.add(STORES.clients, { ...payload, createdAt: new Date().toISOString() })
+      toast('Client saved', 'success')
+    }
+    setEditingId(null)
+    setForm(emptyForm())
     await refresh()
-    toast('Client saved', 'success')
   }
 
   const cycleTag = async (client, tagId) => {
@@ -118,113 +164,74 @@ export default function Clients() {
           toast(e.message || 'Merge failed', 'error')
         }
         setConfirm(null)
-        setMergeTargetId('')
       },
     })
   }
 
-  const preparePortal = async (client) => {
-    const syncResult = await Sync.pushAll({
-      company, clients, invoices, quotes, tickets, payments, products, services, expenses,
-    })
-    if (!syncResult?.ok) {
-      throw new Error(syncResult?.error || 'Cloud sync did not complete. No portal link was created; try Sync Now and retry.')
-    }
-    return Sync.createPortalLink(client.id, {
-      days: 90,
-      snapshot: { company, client, quotes, invoices },
-    })
-  }
-
-  const createPortal = async (client) => {
-    if (!Sync.isLoggedIn()) return toast('Log in to Cloud under Settings first', 'error')
-    setPortalBusyId(client.id)
+  const createPortal = async (c) => {
+    setPortalBusyId(c.id)
     try {
-      const data = await preparePortal(client)
-      setLastPortal({ clientId: client.id, url: data.url, expires: data.expires, name: client.name })
-      try {
-        await navigator.clipboard.writeText(data.url)
-        toast('Portal link created & copied', 'success')
-      } catch {
-        toast('Portal link created', 'success')
-      }
+      if (!Sync.isLoggedIn?.()) throw new Error('Sign in to cloud under Settings first')
+      const data = await Sync.createPortalLink?.(c.id, { days: 90 })
+      setLastPortal({ clientId: c.id, url: data?.url, raw: data })
+      toast('Portal link ready', 'success')
     } catch (e) {
-      toast(e.message || 'Portal failed — sync cloud data first', 'error')
+      toast(e?.message || 'Portal link failed', 'error')
     } finally {
       setPortalBusyId(null)
     }
   }
 
-  const issuePortalLogin = async (client) => {
-    if (!client?.email) return toast('Client needs an email for portal login', 'error')
-    if (!Sync.isLoggedIn()) return toast('Log in to Cloud under Settings first', 'error')
-    setPortalBusyId(client.id)
+  const issuePortalLogin = async (c) => {
+    setPortalBusyId(c.id)
     try {
-      const syncResult = await Sync.pushAll({
-        company, clients, invoices, quotes, tickets, payments, products, services, expenses,
+      if (!Sync.isLoggedIn?.()) throw new Error('Sign in to cloud under Settings first')
+      const email = String(c.email || '').trim().toLowerCase()
+      if (!email.includes('@')) throw new Error('Client needs an email for portal login')
+      const pinInfo = await Sync.issueClientPortalLogin?.({
+        clientId: c.id,
+        email,
+        name: c.name || email,
+        phone: c.phone || '',
       })
-      if (!syncResult?.ok) {
-        throw new Error(syncResult?.error || 'Could not sync customer records. Please Sync Now and try again.')
-      }
-      const data = await Sync.issueClientPortalLogin({
-        clientId: client.id,
-        email: client.email,
-        name: client.name,
-        company,
-        client,
-      })
-      setPortalCreds({
-        name: client.name,
-        username: data.username || data.email,
-        email: data.email,
-        pin: data.pin,
-        portalUrl: data.portalUrl,
-        loginHint: data.loginHint,
-      })
-      const msg = `SA Invoice Pro Client Portal\nURL: ${data.portalUrl || ''}\nUsername: ${data.username || data.email}\nPIN: ${data.pin}`
-      try {
-        await navigator.clipboard.writeText(msg)
-        toast('Portal login created & copied', 'success')
-      } catch {
-        toast('Portal login created — save the PIN shown', 'success')
-      }
+      setPortalCreds({ clientId: c.id, ...pinInfo, email })
+      toast('Portal login created — save the PIN shown', 'success')
     } catch (e) {
-      toast(e.message || 'Could not issue portal login', 'error')
+      toast(e?.message || 'Portal login failed', 'error')
     } finally {
       setPortalBusyId(null)
     }
   }
-
-  const statementText = (client) => buildClientStatement(client, invoices, company, payments)
 
   const rowActions = (c) => [
+    { id: 'edit', label: 'Edit', onClick: () => openEdit(c) },
     { id: 'portal', label: portalBusyId === c.id ? 'Portal…' : 'Magic link', onClick: () => createPortal(c) },
     { id: 'portal-login', label: portalBusyId === c.id ? 'Login…' : 'Portal login', onClick: () => issuePortalLogin(c) },
     {
-      id: 'wa-st',
+      id: 'wa',
       label: 'WA statement',
       onClick: () => {
-        const ok = openWhatsApp(c.phone, statementText(c))
-        toast(ok ? 'Opening WhatsApp…' : 'No phone on client', ok ? 'success' : 'info')
+        const msg = buildClientStatement?.(c, { invoices, payments }) || `Statement for ${c.name}`
+        openWhatsApp(c.phone, msg)
       },
     },
     {
-      id: 'email-st',
+      id: 'email',
       label: 'Email statement',
       onClick: () => {
-        const ok = openEmail(c.email, `Account statement — ${company?.name || 'SA Invoice Pro'}`, statementText(c).replace(/\*/g, ''))
-        toast(ok ? 'Opening email…' : 'No email on client', ok ? 'success' : 'info')
+        const msg = buildClientStatement?.(c, { invoices, payments }) || `Statement for ${c.name}`
+        openEmail(c.email, `Statement — ${company?.name || 'SA Invoice Pro'}`, msg)
       },
     },
     {
-      id: 'pdf-st',
+      id: 'pdf',
       label: 'PDF statement',
       onClick: async () => {
         try {
-          await downloadStatementPdf(c, invoices, company, payments)
+          await downloadStatementPdf?.(c, { invoices, payments, company })
           toast('Statement PDF ready', 'success')
         } catch (e) {
-          toast(e.message || 'PDF failed', 'error')
+          toast(e?.message || 'PDF failed', 'error')
         }
       },
     },
@@ -237,40 +244,32 @@ export default function Clients() {
       <div className="page-header">
         <div>
           <h1>Clients</h1>
-          <p className="subtitle">
-            {clients.length} clients · tags · portal login · statement · WhatsApp
-          </p>
+          <p className="subtitle">Customers, account codes, portal access</p>
         </div>
       </div>
 
       <PageInsightsBar page="clients" />
 
       {portalCreds && (
-        <div className="card" style={{ marginBottom: 12, borderLeft: '4px solid var(--green, #22c55e)' }}>
-          <strong>Portal login for {portalCreds.name}</strong>
-          <p className="muted" style={{ margin: '6px 0' }}>
-            Share with the customer (PIN shown once):
-          </p>
-          <div style={{ fontFamily: 'monospace', fontSize: 14, lineHeight: 1.6 }}>
-            <div>URL: {portalCreds.portalUrl}</div>
-            <div>Username: {portalCreds.username || portalCreds.email}</div>
-            <div>PIN: <strong>{portalCreds.pin}</strong></div>
-          </div>
-          <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => {
-              const msg = `SA Invoice Pro Client Portal\nURL: ${portalCreds.portalUrl || ''}\nUsername: ${portalCreds.username || portalCreds.email}\nPIN: ${portalCreds.pin}`
-              navigator.clipboard?.writeText(msg)
-              toast('Copied', 'success')
-            }}>Copy again</button>
+        <div className="card" style={{ marginBottom: 12, padding: 12 }}>
+          <strong>Portal login</strong>
+          <div className="muted" style={{ fontSize: 13 }}>Email / user: {portalCreds.email || portalCreds.username}</div>
+          <div style={{ fontFamily: 'ui-monospace, monospace' }}>PIN: {portalCreds.pin || portalCreds.temporaryPin || '—'}</div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => setPortalCreds(null)}>Dismiss</button>
           </div>
         </div>
       )}
 
       <form className="card form-grid" onSubmit={save} style={{ marginBottom: 16 }}>
+        <h3 style={{ margin: 0, gridColumn: '1 / -1' }}>{editingId ? 'Edit client' : 'Add client'}</h3>
         <div>
-          <label className="label">Name</label>
+          <label className="label">Name *</label>
           <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        </div>
+        <div>
+          <label className="label">Account code</label>
+          <input className="input" value={form.accountCode} onChange={(e) => setForm({ ...form, accountCode: e.target.value.toUpperCase() })} placeholder="Auto e.g. C0001" maxLength={12} />
         </div>
         <div>
           <label className="label">Email</label>
@@ -285,26 +284,29 @@ export default function Clients() {
           <input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
         </div>
         <div>
-          <label className="label">Customer account category</label>
+          <label className="label">Account category</label>
           <select className="select" value={form.accountCategory} onChange={(e) => { const category = CUSTOMER_ACCOUNT_CATEGORIES.find((x) => x.id === e.target.value); setForm({ ...form, accountCategory: e.target.value, paymentTerms: category?.defaultTerms || form.paymentTerms }) }}>
             {CUSTOMER_ACCOUNT_CATEGORIES.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
           </select>
         </div>
         <div>
-          <label className="label">Account payment terms</label>
+          <label className="label">Payment terms</label>
           <select className="select" value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })}>
-            {CUSTOMER_PAYMENT_TERMS.map((term) => <option key={term}>{term}</option>)}
+            {CUSTOMER_PAYMENT_TERMS.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
         <div>
           <label className="label">Credit limit (R)</label>
-          <input className="input" type="number" min="0" step="0.01" value={form.creditLimit} onChange={(e) => setForm({ ...form, creditLimit: e.target.value })} placeholder="0.00 — no credit limit set" />
+          <input className="input" type="number" min="0" step="0.01" value={form.creditLimit} onChange={(e) => setForm({ ...form, creditLimit: e.target.value })} placeholder="0.00" />
         </div>
         <div style={{ gridColumn: '1 / -1' }}>
           <label className="label">Notes</label>
           <input className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
-        <button type="submit" className="btn btn-primary">Add client</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="submit" className="btn btn-primary">{editingId ? 'Update client' : 'Add client'}</button>
+          {editingId ? <button type="button" className="btn btn-outline" onClick={cancelEdit}>Cancel</button> : null}
+        </div>
       </form>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
@@ -327,6 +329,7 @@ export default function Clients() {
         <DataTable>
           <thead>
             <tr>
+              <th>Code</th>
               <th>Name</th>
               <th>Email</th>
               <th>Phone</th>
@@ -342,6 +345,7 @@ export default function Clients() {
               const bal = balanceByClient[String(c.id)] || 0
               return (
               <tr key={c.id}>
+                <td className="muted" style={{ fontSize: 12, fontFamily: 'ui-monospace, monospace' }}>{c.accountCode || '—'}</td>
                 <td><strong>{c.name}</strong>{c.company ? <div className="muted" style={{ fontSize: 12 }}>{c.company}</div> : null}</td>
                 <td>{c.email || '—'}</td>
                 <td>{c.phone || '—'}</td>
@@ -378,47 +382,21 @@ export default function Clients() {
             client={
               clients.find((x) => String(x.id) === String(lastPortal.clientId)) || {
                 id: lastPortal.clientId,
-                name: lastPortal.name,
-                phone: '',
-                email: '',
+                name: 'Client',
               }
             }
-            company={company}
-            invoices={invoices}
-            toast={toast}
-            preparePortal={preparePortal}
-            onCreated={(data) => setLastPortal({ ...lastPortal, url: data.url, expires: data.expires })}
+            link={lastPortal}
           />
         </div>
       ) : null}
 
-      {confirm?.mergeDropId ? (
-        <div className="card" style={{ marginBottom: 12, borderLeft: '4px solid var(--warn, #f59e0b)' }}>
-          <label className="label">Keep this client (target)</label>
-          <select
-            className="select"
-            value={mergeTargetId}
-            onChange={(e) => { mergeTargetRef.current = e.target.value; setMergeTargetId(e.target.value) }}
-            style={{ maxWidth: 420 }}
-          >
-            {(confirm.mergeOthers || []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}{c.email ? ` · ${c.email}` : ''}{c.phone ? ` · ${c.phone}` : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-
-      <ConfirmDialog
-        open={!!confirm}
-        title={confirm?.title}
-        message={confirm?.message}
-        confirmLabel={confirm?.confirmLabel}
-        danger={confirm?.danger}
-        onCancel={() => { setConfirm(null); setMergeTargetId('') }}
-        onConfirm={() => confirm?.action?.()}
-      />
+      {confirm && (
+        <ConfirmDialog
+          {...confirm}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => confirm?.action?.()}
+        />
+      )}
     </PageFade>
   )
 }
