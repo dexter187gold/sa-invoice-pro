@@ -15,6 +15,8 @@ import { duplicateInvoice } from '../lib/documentActions'
 import CreditNoteModal from '../components/CreditNoteModal'
 import PageInsightsBar from '../components/PageInsightsBar'
 import { isArchivedInvoice, filterByArchiveView } from '../lib/recordArchive'
+import ActionToolbar from '../components/ActionToolbar'
+import ActionMenu from '../components/ActionMenu'
 
 export default function Invoices() {
   const { invoices, clients, company, refresh, toast } = useApp()
@@ -91,13 +93,19 @@ export default function Invoices() {
 
   return (
     <PageFade>
-      <div className="page-header">
-        <div>
-          <h1>Invoices</h1>
-          <p className="subtitle">Active billing desk — paid and cancelled stay in Archive history</p>
-        </div>
-        <Link className="btn btn-primary" to="/invoices/new">New invoice</Link>
-      </div>
+      <ActionToolbar
+        title="Invoices"
+        subtitle="Active billing — paid and cancelled stay in Archive history"
+        primary={{ label: 'New invoice', to: '/invoices/new' }}
+        secondary={[
+          { label: 'Quotes', to: '/quotes' },
+          { label: 'Payments', to: '/payments' },
+        ]}
+        menu={[
+          { id: 'multi', label: 'Multi-job bill', to: '/tickets/bill', hint: 'Several job cards → one invoice' },
+          { id: 'clients', label: 'Clients', to: '/clients' },
+        ]}
+      />
 
       <PageInsightsBar page="invoices" />
 
@@ -166,7 +174,24 @@ export default function Invoices() {
                     <td>{formatMoney(inv.total)}</td>
                     <td>{isOpen ? formatMoney(inv.amountDue ?? inv.total) : '—'}</td>
                     <td>
-                      <Link className="btn btn-ghost btn-sm" to={`/invoices/${inv.id}`}>Open</Link>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
+                        <Link className="btn btn-ghost btn-sm" to={`/invoices/${inv.id}`}>Open</Link>
+                        <ActionMenu
+                          label="⋯"
+                          size="sm"
+                          items={[
+                            { id: 'open', label: 'Open invoice', to: `/invoices/${inv.id}` },
+                            { id: 'client', label: 'Clients list', to: '/clients', hint: c?.name || '' },
+                            {
+                              id: 'del',
+                              label: 'Delete',
+                              danger: true,
+                              hint: 'Recycle bin',
+                              onClick: () => remove(inv.id),
+                            },
+                          ]}
+                        />
+                      </div>
                     </td>
                   </tr>
                 )
