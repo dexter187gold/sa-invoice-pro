@@ -30,7 +30,7 @@ for (const f of walk(path.join(root, 'src')).concat(
 )) {
   try {
     const text = fs.readFileSync(f, 'utf8').trim()
-    if (text === 'PLACEHOLDER' || text === 'PLACEHOLDER_REPLACE' || /^PLACEHOLDER\b/.test(text)) {
+    if (text === 'PLACEHOLDER' || text === 'PLACEHOLDER_REPLACE' || /^PLACEHOLDER\b/.test(text) || text.includes('UPDATED_CONTENT_FROM_LOCAL_FILE') || /^(?:CONTENT_GOES_HERE|REPLACE_ME|TODO_REPLACE_ME)$/i.test(text)) {
       bad.push(path.relative(root, f))
     }
   } catch {}
