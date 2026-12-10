@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'scripts/**'
       - 'public/**'
       - 'package.json'
       - 'package-lock.json'
@@ -58,7 +59,7 @@ jobs:
       - name: npm + web build + Capacitor
         run: |
           set -e
-          if [ -f package-lock.json ]; then npm ci || npm install --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
           node scripts/ci-guard.mjs
           npm run build
           test -d dist
