@@ -14,11 +14,15 @@ import { buildOverdueReminder, toWaNumber, openWhatsApp } from '../lib/share'
 import { duplicateInvoice } from '../lib/documentActions'
 import CreditNoteModal from '../components/CreditNoteModal'
 import PageInsightsBar from '../components/PageInsightsBar'
+import { isArchivedInvoice, filterByArchiveView } from '../lib/recordArchive'
 
 export default function Invoices() {
   const { invoices, clients, company, refresh, toast } = useApp()
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('all')
+  const [archiveView, setArchiveView] = useState(() => {
+    try { return localStorage.getItem('sa_invoice_archive_view') || 'active' } catch { return 'active' }
+  })
   const [selected, setSelected] = useState({})
   const [confirm, setConfirm] = useState(null)
   const [creditTarget, setCreditTarget] = useState(null)
@@ -34,7 +38,7 @@ export default function Invoices() {
   }, [invoices])
 
   const list = useMemo(() => {
-    let rows = [...invoices]
+    let rows = filterByArchiveView([...invoices], archiveView, isArchivedInvoice)
     if (status !== 'all') rows = rows.filter((i) => (i.status || 'unpaid') === status)
     rows = rows.filter((inv) => {
       const c = clients.find((x) => String(x.id) === String(inv.clientId))
@@ -55,198 +59,114 @@ export default function Invoices() {
       number: (r) => r.number || '',
       status: (r) => r.status || 'unpaid',
     })
-  }, [invoices, clients, q, status, apply])
+  }, [invoices, clients, q, status, archiveView, apply])
 
   const selectedIds = Object.keys(selected).filter((id) => selected[id])
   const allVisibleSelected = list.length > 0 && list.every((i) => selected[i.id])
 
+  const toggle = (id) => setSelected((s) => ({ ...s, [id]: !s[id] }))
   const toggleAll = () => {
-    if (allVisibleSelected) {
-      const next = { ...selected }
-      for (const i of list) delete next[i.id]
-      setSelected(next)
-    } else {
-      const next = { ...selected }
+    if (allVisibleSelected) setSelected({})
+    else {
+      const next = {}
       for (const i of list) next[i.id] = true
       setSelected(next)
     }
   }
 
-  const clientOf = (inv) => clients.find((x) => String(x.id) === String(inv.clientId))
-
-  const remindWhatsApp = (inv) => {
-    const c = clientOf(inv)
-    const phone = c?.phone || ''
-    const wa = toWaNumber(phone)
-    const msg = buildOverdueReminder(inv, c, company)
-    openWhatsApp(phone, msg)
-    toast(wa ? 'Opening WhatsApp reminder…' : 'No phone — WhatsApp opened without number', wa ? 'success' : 'info')
-  }
-
-  const openCreditNote = (inv) => setCreditTarget(inv)
-
-  const duplicate = async (inv) => {
-    try {
-      const copy = await duplicateInvoice(inv, { invoices })
-      await refresh()
-      toast(`Duplicated as ${copy.number}`, 'success')
-    } catch (e) {
-      toast(e?.message || 'Duplicate failed', 'error')
-    }
-  }
-
-  const delOne = (id) => {
+  const remove = (id) => {
     setConfirm({
-      title: 'Delete invoice?',
-      message: 'Invoice moves to the recycle bin (Settings → Backup). You can restore it later.',
+      title: 'Remove invoice?',
+      message: 'Moves to recycle bin. Prefer keeping paid invoices in Archive history instead of deleting.',
       danger: true,
-      confirmLabel: 'Delete',
+      confirmLabel: 'Remove',
       action: async () => {
-        const row = invoices.find((i) => String(i.id) === String(id))
-        if (row) {
-          await softDelete(STORES.invoices, id, { reason: 'user-delete' })
-          toast('Invoice moved to recycle bin', 'success')
-        } else await db.remove(STORES.invoices, id)
+        await softDelete(STORES.invoices, id, { reason: 'user-delete' })
         await refresh()
+        toast('Invoice moved to recycle bin', 'success')
         setConfirm(null)
       },
     })
   }
-
-  const markPaidBulk = () => {
-    if (!selectedIds.length) return
-    setConfirm({
-      title: `Mark ${selectedIds.length} as paid?`,
-      message: 'Selected invoices will be set to paid and amount due to zero.',
-      confirmLabel: 'Mark paid',
-      action: async () => {
-        for (const id of selectedIds) {
-          const inv = invoices.find((i) => String(i.id) === String(id))
-          if (!inv) continue
-          await db.put(STORES.invoices, { ...inv, status: 'paid', amountDue: 0, paidAt: new Date().toISOString() })
-        }
-        setSelected({})
-        await refresh()
-        toast(`Marked ${selectedIds.length} paid`, 'success')
-        setConfirm(null)
-      },
-    })
-  }
-
-  const exportCsv = () => {
-    const headers = ['Number', 'Client', 'Date', 'Due date', 'Status', 'Total', 'Amount due']
-    const rows = list.map((inv) => {
-      const c = clients.find((x) => String(x.id) === String(inv.clientId))
-      return [inv.number || '', c?.name || '', inv.date || '', inv.dueDate || '', inv.status || 'unpaid', Number(inv.total) || 0, Number(inv.amountDue ?? inv.total) || 0]
-    })
-    downloadCsv(`invoices-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows)
-    toast('CSV exported', 'success')
-  }
-
-  const chips = [
-    { id: 'all', label: 'All', count: counts.all },
-    { id: 'unpaid', label: 'Unpaid', count: counts.unpaid },
-    { id: 'partial', label: 'Partial', count: counts.partial },
-    { id: 'paid', label: 'Paid', count: counts.paid },
-    { id: 'overdue', label: 'Overdue', count: counts.overdue },
-  ]
 
   return (
     <PageFade>
       <div className="page-header">
         <div>
           <h1>Invoices</h1>
-          <p className="subtitle">
-            {list.length} shown · {invoices.length} total
-            {counts.overdue ? ` · ${counts.overdue} overdue` : ''}
-          </p>
+          <p className="subtitle">Active billing desk — paid and cancelled stay in Archive history</p>
         </div>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-outline" onClick={exportCsv} disabled={!list.length}>Export CSV</button>
-          <button type="button" className="btn btn-outline" onClick={async () => {
-            const r = await undoLast()
-            if (r.ok) { await refresh(); toast(`Restored ${r.restored}`, 'success') }
-            else toast('Nothing to undo', 'info')
-          }}>Undo delete</button>
-          <Link className="btn btn-primary" to="/invoices/new">New invoice</Link>
-        </div>
+        <Link className="btn btn-primary" to="/invoices/new">New invoice</Link>
       </div>
 
       <PageInsightsBar page="invoices" />
 
-      <div className="sticky-tools toolbar">
-        <SearchInput value={q} onChange={setQ} placeholder="Search number, client, notes…" />
-        <FilterChips options={chips} value={status} onChange={setStatus} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+        <select
+          className="input"
+          style={{ width: 'auto' }}
+          value={archiveView}
+          onChange={(e) => {
+            const v = e.target.value
+            setArchiveView(v)
+            try { localStorage.setItem('sa_invoice_archive_view', v) } catch {}
+          }}
+          title="Paid and cancelled invoices remain in Archive — not deleted"
+        >
+          <option value="active">Active invoices</option>
+          <option value="archive">Archive (paid / closed)</option>
+          <option value="all">All invoices</option>
+        </select>
+        <SearchInput value={q} onChange={setQ} placeholder="Search invoices…" />
+        <FilterChips
+          value={status}
+          onChange={setStatus}
+          options={[
+            { id: 'all', label: `All (${counts.all})` },
+            { id: 'unpaid', label: `Unpaid (${counts.unpaid})` },
+            { id: 'partial', label: `Partial (${counts.partial})` },
+            { id: 'overdue', label: `Overdue (${counts.overdue})` },
+            { id: 'paid', label: `Paid (${counts.paid})` },
+            { id: 'cancelled', label: `Cancelled (${counts.cancelled})` },
+          ]}
+        />
       </div>
-
-      {selectedIds.length > 0 && (
-        <div className="bulk-bar">
-          <strong>{selectedIds.length} selected</strong>
-          <button type="button" className="btn btn-primary btn-sm" onClick={markPaidBulk}>Mark paid</button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => setSelected({})}>Clear</button>
-        </div>
-      )}
 
       {!list.length ? (
         <EmptyState
-          title={invoices.length ? 'No matches' : 'No invoices yet'}
-          hint={invoices.length ? 'Try another search or filter.' : 'Create your first tax invoice.'}
-          action={!invoices.length ? <Link className="btn btn-primary" to="/invoices/new">New invoice</Link> : null}
+          title={archiveView === 'archive' ? 'No archived invoices' : 'No invoices'}
+          hint={archiveView === 'archive' ? 'Paid and cancelled invoices appear here for history.' : 'Create an invoice or snipe one from a job card.'}
         />
       ) : (
-        <div className="card" style={{ overflowX: 'auto' }}>
-          <table className="table">
+        <div className="data-table-wrap">
+          <table className="DataTable">
             <thead>
               <tr>
-                <th style={{ width: 36 }}>
-                  <input type="checkbox" checked={allVisibleSelected} onChange={toggleAll} aria-label="Select all visible" />
-                </th>
+                <th><input type="checkbox" checked={allVisibleSelected} onChange={toggleAll} /></th>
                 <SortableTh id="number" label="Number" sort={sort} onSort={onSort} />
                 <SortableTh id="client" label="Client" sort={sort} onSort={onSort} />
                 <SortableTh id="date" label="Date" sort={sort} onSort={onSort} />
                 <SortableTh id="status" label="Status" sort={sort} onSort={onSort} />
                 <SortableTh id="total" label="Total" sort={sort} onSort={onSort} />
                 <SortableTh id="due" label="Due" sort={sort} onSort={onSort} />
-                <th>Aging</th>
-                <th>Remind</th>
-                <th></th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {list.map((inv) => {
                 const c = clients.find((x) => String(x.id) === String(inv.clientId))
-                const due = Number(inv.amountDue ?? inv.total) || 0
-                const age = daysOverdue(inv.dueDate || inv.date)
                 const isOpen = ['unpaid', 'partial', 'overdue'].includes(inv.status || 'unpaid')
                 return (
                   <tr key={inv.id} className={inv.status === 'overdue' ? 'row-overdue' : ''}>
-                    <td>
-                      <input type="checkbox" checked={!!selected[inv.id]} onChange={(e) => setSelected({ ...selected, [inv.id]: e.target.checked })} aria-label={`Select ${inv.number}`} />
-                    </td>
-                    <td><Link to={`/invoices/${inv.id}`}>{inv.number || inv.id?.slice(0, 8)}</Link></td>
-                    <td>{c?.name || '—'}</td>
-                    <td title={relativeTime(inv.date)}>{formatDateZA(inv.date)}</td>
+                    <td><input type="checkbox" checked={!!selected[inv.id]} onChange={() => toggle(inv.id)} /></td>
+                    <td><Link to={`/invoices/${inv.id}`}><strong>{inv.number || inv.id}</strong></Link></td>
+                    <td>{c?.name || inv.clientName || '—'}</td>
+                    <td>{formatDateZA(inv.date || inv.createdAt)}</td>
                     <td><StatusBadge status={inv.status || 'unpaid'} /></td>
                     <td>{formatMoney(inv.total)}</td>
-                    <td>{formatMoney(due)}</td>
-                    <td className="muted" style={{ whiteSpace: 'nowrap' }}>
-                      {isOpen && age != null ? (
-                        age > 0 ? <span className="text-danger">{age}d overdue</span> :
-                        age === 0 ? 'Due today' : `In ${-age}d`
-                      ) : '—'}
-                    </td>
+                    <td>{isOpen ? formatMoney(inv.amountDue ?? inv.total) : '—'}</td>
                     <td>
-                      {isOpen ? (
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => remindWhatsApp(inv)}>WA</button>
-                      ) : '—'}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                        <Link className="btn btn-outline btn-sm" to={`/invoices/${inv.id}`}>Open</Link>
-                        <button type="button" className="btn btn-outline btn-sm" onClick={() => duplicate(inv)}>Dup</button>
-                        <button type="button" className="btn btn-outline btn-sm" onClick={() => openCreditNote(inv)} title="Issue credit note (partial or full)">CN</button>
-                        <button type="button" className="btn btn-danger btn-sm" onClick={() => delOne(inv.id)}>Del</button>
-                      </div>
+                      <Link className="btn btn-ghost btn-sm" to={`/invoices/${inv.id}`}>Open</Link>
                     </td>
                   </tr>
                 )
@@ -256,26 +176,8 @@ export default function Invoices() {
         </div>
       )}
 
-      <CreditNoteModal
-        open={!!creditTarget}
-        invoice={creditTarget}
-        onClose={() => setCreditTarget(null)}
-        toast={toast}
-        onIssued={async () => {
-          setCreditTarget(null)
-          await refresh()
-        }}
-      />
-
-      <ConfirmDialog
-        open={!!confirm}
-        title={confirm?.title}
-        message={confirm?.message}
-        confirmLabel={confirm?.confirmLabel}
-        danger={confirm?.danger}
-        onCancel={() => setConfirm(null)}
-        onConfirm={() => confirm?.action?.()}
-      />
+      {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(null)} onConfirm={() => confirm?.action?.()} />}
+      {creditTarget && <CreditNoteModal invoice={creditTarget} onClose={() => setCreditTarget(null)} />}
     </PageFade>
   )
 }
