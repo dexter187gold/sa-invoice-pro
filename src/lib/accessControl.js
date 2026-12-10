@@ -2,11 +2,11 @@ import { featurePlanGroup, normalizePlanId } from './licenseTiers.js'
 import { getLicenseStatus } from './license.js'
 
 const BASIC_PATHS = new Set([
-  '/', '/dashboard', '/clients', '/invoices', '/quotes', '/tickets',
+  '/', '/dashboard', '/clients', '/invoices', '/quotes', '/tickets', '/field', '/privacy',
   '/products', '/payments', '/license', '/support', '/about', '/settings', '/content-studio',
 ])
 
-const TRIAL_PATHS = new Set(['/clients', '/invoices', '/quotes', '/content-studio'])
+const TRIAL_PATHS = new Set(['/clients', '/invoices', '/quotes', '/content-studio', '/tickets', '/field', '/privacy'])
 
 const PLAN_FEATURES = {
   solo: new Set([
@@ -39,11 +39,11 @@ export function canAccessPath(pathname, status, isOwner = false) {
   if (path.startsWith('/tickets')) path = '/tickets'
   if (path.startsWith('/portal/')) path = '/portal'
   if (OWNER_ONLY.has(path)) return !!isOwner
-  // Content Studio is a general document-authoring tool for signed-in workspaces, not a paid-plan feature.
   if (path === '/content-studio') return true
+  if (path === '/field' || path === '/privacy') return true
 
   if (status?.licensed) {
-    if (path === '/license' || path === '/support' || path === '/about' || path === '/settings') return true
+    if (path === '/license' || path === '/support' || path === '/about' || path === '/settings' || path === '/privacy') return true
     if (path === '/portal-admin') {
       const plan = normalizedPlan(status)
       return plan === 'multi' || isOwner
@@ -53,7 +53,7 @@ export function canAccessPath(pathname, status, isOwner = false) {
     return allowed.has(path)
   }
 
-  if (path === '/license' || path === '/settings') return true
+  if (path === '/license' || path === '/settings' || path === '/privacy') return true
   return TRIAL_PATHS.has(path) && Number(status?.trialDaysLeft || 0) > 0
 }
 
@@ -75,6 +75,7 @@ export function pathFeatureLabel(pathname) {
     '/team': 'Team and seat management', '/sync': 'Advanced sync tools',
     '/inbox': 'Team inbox', '/wa-chase': 'WhatsApp automation',
     '/documents': 'Business document library', '/content-studio': 'Document & content studio', '/tickets': 'Job cards',
+    '/field': 'Technician field mode', '/privacy': 'Privacy & POPIA',
     '/products': 'Products and services', '/payments': 'Payment management',
     '/dashboard': 'Dashboard', '/settings': 'Settings',
   }
