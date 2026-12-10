@@ -34,6 +34,7 @@ import './styles.sniper.css'
 import './styles.theme-modes.css'
 import './styles.business-types.css'
 import './styles.modern-ux.css'
+import './styles.action-system.css'
 import './styles.pulse.css'
 import './styles.nav-comfort.css'
 import './styles.glass.css'
@@ -41,40 +42,22 @@ import './styles.white-label.css'
 import './styles.layout-traditional.css'
 import './styles.responsive-2027.css'
 
-try { loadSavedTheme() } catch {}
-try { loadSavedBusinessType() } catch {}
-try { registerPwa() } catch {}
-try { applyWhiteLabel(loadWhiteLabel()) } catch {}
-try { initFont() } catch {}
-try { applyUiLayoutOnBoot() } catch {}
-try {
-  ;(async () => {
-    try {
-      const r = await applyPaystackReturnFromUrl()
-      const flushed = await flushPendingPaystackRefs()
-      const path = r?.deepLink || flushed?.deepLink
-      if (path && typeof location !== 'undefined') {
-        const here = location.pathname || ''
-        if (!here.startsWith('/invoices/')) {
-          location.assign(path)
-        }
-      }
-    } catch (e) {
-      console.warn('[paystack] return apply', e)
-    }
-  })()
-} catch {}
+initFont()
+loadSavedTheme()
+loadSavedBusinessType()
+applyWhiteLabel(loadWhiteLabel())
+applyUiLayoutOnBoot()
+registerPwa()
 
 try {
-  document.documentElement.style.visibility = 'visible'
-  if (document.body) {
-    document.body.style.visibility = 'visible'
-    document.body.style.opacity = '1'
-  }
-} catch {}
+  applyPaystackReturnFromUrl()
+  flushPendingPaystackRefs()
+} catch (e) {
+  console.warn('[paystack] boot apply', e)
+}
 
-const root = createRoot(document.getElementById('root'))
-root.render(
+const root = document.getElementById('root')
+createRoot(root).render(
   <React.StrictMode>
     <BrowserRouter>
       <AppProvider>
