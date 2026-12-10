@@ -9,6 +9,9 @@ import { ticketLabel } from '../lib/statusLabels'
 import { PageFade, SearchInput, EmptyState, formatDateZA } from '../components/ui'
 import PageInsightsBar from '../components/PageInsightsBar'
 import ActionMenu from '../components/ActionMenu'
+import { printJobSlip, buildJobCardPdf } from '../lib/ticketPrint'
+import { requestClientApproval } from '../lib/jobCardApproval'
+import { shareFilesWithCaption } from '../lib/pdfOpen'
 
 const STATUSES = [
   { id: 'open', label: 'Open', color: '#60a5fa' },
@@ -19,7 +22,7 @@ const STATUSES = [
 ]
 
 export default function Tickets() {
-  const { tickets, clients, invoices, refresh, toast, vatRate, vatEnabled } = useApp()
+  const { tickets, clients, invoices, refresh, toast, vatRate, vatEnabled, company } = useApp()
   const nav = useNavigate()
   const [q, setQ] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
@@ -140,6 +143,34 @@ export default function Tickets() {
     }
   }
 
+  const printJob = (job) => {
+    const ok = printJobSlip(job, company || {}, clientOf(job) || {})
+    if (!ok) toast('Allow pop-ups to print the job card', 'error')
+    else toast('Print dialog opened', 'success')
+  }
+
+  const shareJobPdf = async (job) => {
+    try {
+      const file = await buildJobCardPdf(job, company || {}, clientOf(job) || {})
+      if (file) {
+        try { await shareFilesWithCaption?.([file], `Job card: ${job.title || job.id}`) } catch {}
+        toast('Job card PDF ready', 'success')
+      } else toast('Could not build PDF', 'error')
+    } catch (e) {
+      toast(e?.message || 'PDF share failed', 'error')
+    }
+  }
+
+  const requestApproval = async (job) => {
+    try {
+      await requestClientApproval(job.id)
+      await refresh()
+      toast('Sent for client approval — stays draft until approved', 'success')
+    } catch (e) {
+      toast(e?.message || 'Could not request approval', 'error')
+    }
+  }
+
   const setViewMode = (v) => {
     setView(v)
     try { localStorage.setItem('sa_ticket_view', v) } catch {}
@@ -150,7 +181,7 @@ export default function Tickets() {
       <div className="page-header sa-action-toolbar">
         <div className="sa-action-toolbar__titles">
           <h1 className="sa-action-toolbar__title">Job cards</h1>
-          <p className="sa-action-toolbar__sub">Kanban · New job · Snipe → Invoice · Archive history (status never deletes)</p>
+          <p className="sa-action-toolbar__sub">Kanban · Print · PDF · Client approval · Snipe · Archive</p>
         </div>
         <div className="sa-action-toolbar__actions">
           <Link className="btn btn-outline btn-sm" to="/field">Technician</Link>
@@ -270,10 +301,9 @@ export default function Tickets() {
                       {isArchivedTicket(t) ? ' · Archived' : ''}
                     </div>
                     <div style={{ marginTop: 8 }}>
-                      <span
-                        className="btn btn-outline btn-sm"
-                        onClick={(e) => { e.stopPropagation(); bill(t) }}
-                      >{t.invoiceId ? 'Invoice' : 'Snipe'}</span>
+                      <span className="btn btn-outline btn-sm" onClick={(e) => { e.stopPropagation(); bill(t) }}>
+                        {t.invoiceId ? 'Invoice' : 'Snipe'}
+                      </span>
                     </div>
                   </button>
                 ))}
@@ -320,6 +350,9 @@ export default function Tickets() {
               items={[
                 { id: 'bill', label: detail.invoiceId ? 'Open / re-bill' : 'Snipe → Invoice', onClick: () => bill(detail) },
                 detail.invoiceId ? { id: 'inv', label: 'Open invoice', to: `/invoices/${detail.invoiceId}` } : null,
+                { id: 'print', label: 'Print job card', hint: 'Printable slip', onClick: () => printJob(detail) },
+                { id: 'pdf', label: 'Share PDF', hint: 'WhatsApp / files', onClick: () => shareJobPdf(detail) },
+                { id: 'approve', label: 'Request client approval', hint: 'Client must approve via portal', onClick: () => requestApproval(detail) },
                 { id: 'hide', label: 'Hide from portal', hint: 'Client will not see this job', onClick: () => hideFromPortal(detail) },
                 { id: 'del', label: 'Delete', danger: true, hint: 'Recycle bin', onClick: () => remove(detail.id) },
               ].filter(Boolean)}
@@ -346,10 +379,13 @@ export default function Tickets() {
               {detail.invoiceId ? 'Open / re-bill' : 'Snipe → Invoice'}
             </button>
             {detail.invoiceId && <Link className="btn btn-outline btn-sm" to={`/invoices/${detail.invoiceId}`}>Invoice</Link>}
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => printJob(detail)}>Print</button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => shareJobPdf(detail)}>PDF</button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => requestApproval(detail)}>Client approval</button>
             <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(detail.id)}>Delete</button>
           </div>
           <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-            Resolve/Close archives for business and client history. Delete only removes intentionally.
+            Resolve/Close archives for history. Client approval: Approve → open · Reject → draft.
           </p>
         </div>
       )}
