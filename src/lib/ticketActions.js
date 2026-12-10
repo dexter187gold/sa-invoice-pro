@@ -3,6 +3,7 @@
  */
 import * as db from './db'
 import { STORES } from './db'
+import { withTicketArchivePatch, isTerminalTicketStatus } from './recordArchive.js'
 
 export const TICKET_FLOW = {
   open: ['in_progress', 'waiting', 'closed'],
@@ -29,22 +30,13 @@ export async function setTicketStatus(ticketId, status, note) {
   if (t.status && !canTransition(t.status, status) && t.status !== status) {
     console.warn(`Ticket ${ticketId}: ${t.status} → ${status} (non-standard)`)
   }
-  const history = Array.isArray(t.statusHistory) ? t.statusHistory : []
-  history.push({
-    from: t.status,
-    to: status,
-    at: new Date().toISOString(),
-    note: note || '',
-  })
-  const patch = {
-    ...t,
+  // Resolved/closed are archived for history — never deleted by status change
+  const patch = withTicketArchivePatch(t, {
     status,
-    statusHistory: history.slice(-40),
-    updatedAt: new Date().toISOString(),
-  }
-  if (status === 'resolved' || status === 'closed') patch.closedAt = new Date().toISOString()
+    note: note || undefined,
+    reason: isTerminalTicketStatus(status) ? 'status-archive' : 'status',
+  })
   if (status === 'open' || status === 'in_progress') {
-    patch.closedAt = null
     patch.reopenedAt = new Date().toISOString()
   }
   await db.put(store, patch)
@@ -189,24 +181,26 @@ export async function invoiceFromTicket(ticket, opts = {}) {
     history.push({ from: ticket.status, to: nextStatus, at: new Date().toISOString(), note: 'Invoiced (one-shot)' })
   }
   try {
-    await db.put(STORES.tickets, {
-      ...ticket,
-      invoiceId: inv.id,
-      invoiceNumber: inv.number,
-      invoicedAt: new Date().toISOString(),
-      status: nextStatus || ticket.status,
-      statusHistory: history.slice(-40),
-      updatedAt: new Date().toISOString(),
-      closedAt:
-        nextStatus === 'resolved' || nextStatus === 'closed'
-          ? ticket.closedAt || new Date().toISOString()
-          : ticket.closedAt,
-    })
+    const invoicedTicket = withTicketArchivePatch(
+      {
+        ...ticket,
+        invoiceId: inv.id,
+        invoiceNumber: inv.number,
+        invoicedAt: new Date().toISOString(),
+        statusHistory: history.slice(-40),
+      },
+      {
+        status: nextStatus || ticket.status,
+        note: 'Invoiced — archived for history',
+        reason: 'invoiced',
+      },
+    )
+    await db.put(STORES.tickets, invoicedTicket)
   } catch {}
   return inv
 }
 
-/** Soft-delete job card into recycle bin (Settings → Backup). */
+/** Soft-delete job card into recycle bin (Settings → Backup). Intentional removal only. */
 export async function softDeleteTicket(id, meta = {}) {
   const { softDelete } = await import('./recycleBin.js')
   return softDelete(STORES.tickets || 'tickets', id, { reason: 'user-delete', ...meta })
