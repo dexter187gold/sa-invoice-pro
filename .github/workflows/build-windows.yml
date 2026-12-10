@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'scripts/**'
       - 'src-tauri/**'
       - 'package.json'
       - 'vite.config.js'
@@ -35,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          if [ -f package-lock.json ]; then npm ci || npm install --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
           node scripts/ci-guard.mjs
           npm run build
           test -d dist
