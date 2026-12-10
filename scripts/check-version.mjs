@@ -5,11 +5,21 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-const app = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'))
+const errors = []
+function readJson(rel) {
+  try {
+    const raw = fs.readFileSync(path.join(root, rel), 'utf8')
+    if (!raw.trim()) throw new Error('file is empty')
+    return JSON.parse(raw)
+  } catch (error) {
+    errors.push(`${rel} is missing or invalid JSON: ${error.message}`)
+    return {}
+  }
+}
+const pkg = readJson('package.json')
+const app = readJson('version.json')
 const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8')
 const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
-const errors = []
 
 if (!pkg.version) errors.push('package.json is missing version')
 if (app.version !== pkg.version) {
