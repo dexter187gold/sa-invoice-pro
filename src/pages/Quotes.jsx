@@ -1,42 +1,46 @@
-import React, { useMemo, useState, useEffect, useCallback } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { formatMoney } from '../lib/money'
+import * as db from '../lib/db'
 import { softDelete } from '../lib/recycleBin'
 import ActionToolbar from '../components/ActionToolbar'
 import ActionMenu from '../components/ActionMenu'
 import { STORES } from '../lib/db'
+import { formatMoney } from '../lib/money'
 import {
-  SearchInput, FilterChips, StatusBadge, EmptyState, formatDateZA, matchesQuery,
-  ConfirmDialog, PageFade,
+  SearchInput, EmptyState, matchesQuery, ConfirmDialog, PageFade, StatusBadge,
+  formatDateZA, FilterChips, downloadCsv,
 } from '../components/ui'
-import PageInsightsBar from '../components/PageInsightsBar'
 import {
   listQueuedPortalDecisions,
-  applyQueuedPortalDecisions,
-  canConvertQuote,
-  convertQuoteToInvoice,
-  pullPortalQuoteDecisions,
-} from '../lib/quotePortal'
+  clearQueuedPortalDecisions,
+  applyPortalDecisionLocally,
+  syncPortalDecisionsToDesk,
+} from '../lib/portalQuote'
+import { Sync } from '../lib/sync'
+import { convertQuoteToInvoice, canConvertQuote } from '../lib/quoteConvert'
+import PageInsightsBar from '../components/PageInsightsBar'
 
 export default function Quotes() {
-  const { quotes, clients, invoices, refresh, toast, vatRate, vatEnabled, company } = useApp()
   const nav = useNavigate()
+  const { quotes, clients, company, vatRate, vatEnabled, refresh, toast } = useApp()
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('all')
   const [confirm, setConfirm] = useState(null)
-  const [convertingId, setConvertingId] = useState(null)
   const [queue, setQueue] = useState([])
+  const [convertingId, setConvertingId] = useState(null)
 
   useEffect(() => {
     setQueue(listQueuedPortalDecisions())
   }, [quotes])
 
   const counts = useMemo(() => {
-    const c = { all: quotes.length, draft: 0, sent: 0, accepted: 0, rejected: 0, converted: 0 }
+    const c = { all: quotes.length, draft: 0, converted: 0, accepted: 0, rejected: 0, expired: 0 }
     for (const qt of quotes) {
-      let s = String(qt.status || 'draft').toLowerCase()
+      const s = String(qt.status || 'draft').toLowerCase()
       if (s === 'converted') c.converted++
+      else if (String(qt.portalDecision || '').toLowerCase() === 'accepted') c.accepted++
+      else if (String(qt.portalDecision || '').toLowerCase() === 'rejected') c.rejected++
       else if (c[s] != null) c[s]++
       else c.draft++
     }
@@ -57,32 +61,40 @@ export default function Quotes() {
 
   const applyQueue = async () => {
     const items = listQueuedPortalDecisions()
-    if (!items.length) return toast('No queued decisions', 'info')
-    try {
-      await applyQueuedPortalDecisions()
-      setQueue(listQueuedPortalDecisions())
-      await refresh()
-      toast('Portal decisions applied', 'success')
-    } catch (e) {
-      toast(e?.message || 'Apply failed', 'error')
+    if (!items.length) return toast('No offline portal decisions queued', 'info')
+    let applied = 0
+    for (const item of items) {
+      try {
+        await applyPortalDecisionLocally(item)
+        applied++
+      } catch {}
     }
+    clearQueuedPortalDecisions()
+    setQueue([])
+    await refresh()
+    toast(applied ? `Applied ${applied} portal decision(s)` : 'Queue cleared (no matching local quotes)', 'success')
   }
 
-  const pullCloudDecisions = useCallback(async ({ silent } = {}) => {
+  const pullCloudDecisions = async ({ silent } = {}) => {
     try {
-      await pullPortalQuoteDecisions?.()
+      if (!Sync.isLoggedIn?.()) {
+        if (!silent) toast('Sign in to cloud sync to pull portal decisions', 'info')
+        return
+      }
+      await syncPortalDecisionsToDesk?.()
       setQueue(listQueuedPortalDecisions())
       await refresh()
       if (!silent) toast('Cloud decisions pulled', 'success')
     } catch (e) {
       if (!silent) toast(e?.message || 'Pull failed', 'error')
     }
-  }, [refresh, toast])
+  }
 
   const convert = async (qt) => {
+    if (!canConvertQuote(qt)) return toast('Quote cannot be converted', 'error')
     setConvertingId(qt.id)
     try {
-      const inv = await convertQuoteToInvoice(qt, { invoices, vatRate, vatEnabled, company })
+      const inv = await convertQuoteToInvoice(qt, { invoices: [], vatRate: vatRate ?? 0.15, vatEnabled: !!vatEnabled })
       await refresh()
       toast(`Converted → ${inv?.number || 'invoice'}`, 'success')
       if (inv?.id) nav(`/invoices/${inv.id}`)
@@ -111,7 +123,6 @@ export default function Quotes() {
   const chips = [
     { id: 'all', label: 'All', count: counts.all },
     { id: 'draft', label: 'Draft', count: counts.draft },
-    { id: 'sent', label: 'Sent', count: counts.sent },
     { id: 'accepted', label: 'Accepted', count: counts.accepted },
     { id: 'rejected', label: 'Rejected', count: counts.rejected },
     { id: 'converted', label: 'Converted', count: counts.converted },
@@ -138,7 +149,7 @@ export default function Quotes() {
       {counts.accepted > 0 && (
         <div className="card" style={{ marginBottom: 12, padding: 12, borderLeft: '4px solid var(--green)' }}>
           <strong>{counts.accepted} accepted quote(s)</strong>
-          <span className="muted" style={{ marginLeft: 8 }}>Ready to convert to invoice</span>
+          <span className="muted" style={{ marginLeft: 8, fontSize: 13 }}>Ready to convert to invoice when you are.</span>
         </div>
       )}
 
