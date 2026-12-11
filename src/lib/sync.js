@@ -441,6 +441,9 @@ export const Sync = {
   async revokePortalLink(token) {
     return request('/api/portal/revoke', { method: 'POST', body: JSON.stringify({ token }) })
   },
+  async extendPortalLink(token, days = 30) {
+    return request('/api/portal/extend', { method: 'POST', body: JSON.stringify({ token, days }) })
+  },
 
   async listPortalDecisions({ limit = 50 } = {}) {
     return request(`/api/portal/decisions?limit=${limit}`, { _maxAttempts: 2 })
