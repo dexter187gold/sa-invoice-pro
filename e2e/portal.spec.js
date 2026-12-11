@@ -63,6 +63,17 @@ test.describe('Client portal', () => {
     expect(fatal, fatal.join('\n')).toHaveLength(0)
   })
 
+  test('customer can complete portal self-registration from a magic link', async ({ page }) => {
+    await mockPortalApi(page, portalFixture())
+    await page.goto('/portal/demo-token', { waitUntil: 'networkidle' })
+    await page.locator('#portal-register-email').fill('client@test.local')
+    await page.locator('#portal-register-pin').fill('654321')
+    await page.locator('#portal-register-confirm').fill('654321')
+    await page.getByRole('button', { name: 'Create portal account' }).click()
+    await expect(page.getByText('Registration complete')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open customer portal sign-in' })).toBeVisible()
+  })
+
   test('portal invoices section exposes pay affordance or invoice list', async ({ page }) => {
     const errors = []
     page.on('pageerror', (e) => errors.push(String(e)))
