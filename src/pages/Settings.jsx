@@ -343,7 +343,7 @@ export default function Settings() {
           <div className="card form-grid" style={{ marginTop: 12 }}>
             <h3 style={{ marginTop: 0 }}>Business workspace controls</h3>
             <p className="muted">Manage the main areas of your business from one place. Each control opens its dedicated workspace.</p>
-            <div className="settings-control-grid">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: 9 }}>
               <Link className="btn btn-outline" to="/invoices">Invoice management</Link>
               <Link className="btn btn-outline" to="/quotes">Quotes & estimates</Link>
               <Link className="btn btn-outline" to="/clients">Client directory</Link>
@@ -362,7 +362,7 @@ export default function Settings() {
           <div className="card form-grid" style={{ marginTop: 12 }}>
             <h3 style={{ marginTop: 0 }}>Workflow & automation</h3>
             <p className="muted">Open the tools used to manage recurring work, payment follow-ups and document processing.</p>
-            <div className="settings-control-grid">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: 9 }}>
               <Link className="btn btn-outline" to="/recurring">Recurring invoices</Link>
               <Link className="btn btn-outline" to="/wa-chase">Overdue invoice follow-ups</Link>
               <Link className="btn btn-outline" to="/tickets/bill">Combine and bill job cards</Link>
@@ -377,7 +377,7 @@ export default function Settings() {
           <div className="card form-grid" style={{ marginTop: 12 }}>
             <h3 style={{ marginTop: 0 }}>Communications & customer experience</h3>
             <p className="muted">Manage customer conversations, messaging templates and portal access.</p>
-            <div className="settings-control-grid">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: 9 }}>
               <Link className="btn btn-outline" to="/inbox">Messages & customer inbox</Link>
               <Link className="btn btn-outline" to="/portal-admin">Client portal administration</Link>
               <Link className="btn btn-outline" to="/wa-templates">WhatsApp templates</Link>
@@ -391,7 +391,7 @@ export default function Settings() {
           <div className="card form-grid" style={{ marginTop: 12 }}>
             <h3 style={{ marginTop: 0 }}>Integrations & connected services</h3>
             <p className="muted">Access configuration pages for connected services. Availability depends on your licence and configured credentials.</p>
-            <div className="settings-control-grid">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: 9 }}>
               <Link className="btn btn-outline" to="/webhooks">Payment & service webhooks</Link>
               <Link className="btn btn-outline" to="/bank">Bank import connections</Link>
               <Link className="btn btn-outline" to="/license">Licence & subscription</Link>
