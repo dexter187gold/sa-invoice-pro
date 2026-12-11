@@ -95,7 +95,11 @@ export default function OrbNavigation({ accessStatus, isOwner = false }) {
     if (suppressClick.current) return
     // A delayed single-click lets a double-click open the full menu without
     // briefly expanding/collapsing the shortcut rails first.
-    if (event.detail > 1) return
+    if (event.detail > 1) {
+      if (clickTimer.current) window.clearTimeout(clickTimer.current)
+      clickTimer.current = null
+      return
+    }
     if (clickTimer.current) window.clearTimeout(clickTimer.current)
     clickTimer.current = window.setTimeout(() => {
       setFlowOpen((value) => !value)
