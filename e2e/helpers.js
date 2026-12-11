@@ -82,6 +82,15 @@ export async function mockPortalApi(page, payload) {
       return
     }
 
+    if (method === 'POST' && /register-from-link/i.test(url)) {
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, token: 'e2e-client-session', user: { email: 'client@test.local' }, company: { name: 'E2E Shop' } }),
+      })
+      return
+    }
+
     // Decision endpoints
     if (method === 'POST' && /decision|approve|reject|accept/i.test(url)) {
       await route.fulfill({
