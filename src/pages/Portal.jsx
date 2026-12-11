@@ -61,7 +61,7 @@ export default function Portal() {
   const [registerConfirm, setRegisterConfirm] = useState('')
   const [registerBusy, setRegisterBusy] = useState(false)
   const [registered, setRegistered] = useState(false)
-  const portalToken = new URLSearchParams(location.search).get('token') || params.token || ''
+  const portalToken = new URLSearchParams(location.search).get('invite') || new URLSearchParams(location.search).get('token') || params.token || String(params['*'] || '').split('/')[0] || ''
 
   useEffect(() => {
     let alive = true
@@ -75,7 +75,7 @@ export default function Portal() {
           return
         }
         const qs = new URLSearchParams(location.search)
-        const token = qs.get('token') || params.token || localStorage.getItem('sa_portal_token') || ''
+        const token = qs.get('invite') || qs.get('token') || params.token || String(params['*'] || '').split('/')[0] || localStorage.getItem('sa_portal_token') || ''
         if (!token) {
           if (alive) setError('Open a portal link from your service provider to view this page.')
           return
