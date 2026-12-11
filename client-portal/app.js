@@ -67,7 +67,8 @@
   }
   function portalViewToken() {
     try {
-      var params = new URLSearchParams(window.location.search)\n      var q = params.get('invite') || params.get('token')
+      var params = new URLSearchParams(window.location.search)
+      var q = params.get('invite') || params.get('token')
       if (q) {
         localStorage.setItem(PORTAL_TOKEN_KEY, q)
         return q
@@ -232,12 +233,15 @@
       '<label>Username / email</label><input id="email" type="text" autocomplete="username" />' +
       '<label>PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" />' +
       '<div style="margin-top:1rem"><button class="btn" id="go" style="width:100%">Enter portal</button></div>' +
-      (err ? '<p class="err">' + err + '</p>' : '') +
+      (portalViewToken() ? '<div style="margin-top:.75rem"><button class="btn btn-secondary" id="register" style="width:100%">New customer? Register with invitation</button></div>' : '') +
+      (err ? '<p class="err">' + esc(err) + '</p>' : '') +
       '</div></div>'
     document.getElementById('pin').onkeydown = function (e) {
       if (e.key === 'Enter') doLogin()
     }
     document.getElementById('go').onclick = doLogin
+    var registerButton = document.getElementById('register')
+    if (registerButton) registerButton.onclick = function () { renderRegister() }
     var foot = document.createElement('p')
     foot.className = 'muted center'
     foot.style.marginTop = '1.5rem'
