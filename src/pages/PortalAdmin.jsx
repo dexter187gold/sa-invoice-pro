@@ -2,13 +2,18 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Sync } from '../lib/sync'
 import { PageFade } from '../components/ui'
+import { useApp } from '../context/AppContext'
 
 export default function PortalAdmin() {
+  const { clients = [] } = useApp()
   const [state, setState] = useState('loading')
   const [accounts, setAccounts] = useState([])
   const [portalLinks, setPortalLinks] = useState([])
   const [linkSearch, setLinkSearch] = useState('')
   const [busyLink, setBusyLink] = useState('')
+  const [newLinkClientId, setNewLinkClientId] = useState('')
+  const [newLinkDays, setNewLinkDays] = useState('90')
+  const [creatingLink, setCreatingLink] = useState(false)
   const [busyEmail, setBusyEmail] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -74,6 +79,19 @@ export default function PortalAdmin() {
     finally { setBusyEmail('') }
   }
 
+  async function createPortalInvite() {
+    const client = clients.find((row) => String(row.id) === String(newLinkClientId))
+    if (!client) return setError('Choose a customer before creating an invitation.')
+    setCreatingLink(true); setError(''); setNotice('')
+    try {
+      await Sync.createPortalLink(client.id, { days: Number(newLinkDays) || 90 })
+      await load()
+      setNotice(client.email ? 'Customer-specific registration invitation created.' : 'Invitation created. Add an email address to the customer record before they can self-register.')
+      setNewLinkClientId('')
+    } catch (e) { setError(e?.message || 'Could not create customer invitation') }
+    finally { setCreatingLink(false) }
+  }
+
   async function copyInvite(link) {
     const url = link.inviteUrl || link.url || ''
     if (!url) return setError('No invitation URL is available for this link.')
@@ -120,6 +138,17 @@ export default function PortalAdmin() {
         <div><h2 style={{ margin: 0 }}>Magic portal links</h2><p className="muted" style={{ margin: '5px 0 0' }}>Manage customer-specific invitations sent from Clients, invoices and WhatsApp chase. Customers can register using the email address saved on their customer record.</p></div>
         <span className="badge">{portalLinks.length} links</span>
       </div>
+      <div className="portal-link-create" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
+        <select className="input" value={newLinkClientId} onChange={(e) => setNewLinkClientId(e.target.value)} aria-label="Choose customer" style={{ flex: '2 1 220px' }}>
+          <option value="">Choose customer to invite…</option>
+          {clients.filter((client) => client?.id != null).map((client) => <option key={client.id} value={String(client.id)}>{client.name || client.company || client.email || 'Customer'}{client.email ? ' · ' + client.email : ' · email needed for registration'}</option>)}
+        </select>
+        <select className="input" value={newLinkDays} onChange={(e) => setNewLinkDays(e.target.value)} aria-label="Invitation validity" style={{ flex: '1 1 130px' }}>
+          <option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option>
+        </select>
+        <button type="button" className="btn btn-primary" disabled={creatingLink || !newLinkClientId} onClick={createPortalInvite}>{creatingLink ? 'Creating…' : 'Create customer invitation'}</button>
+      </div>
+      <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>A customer must use the email saved on their customer record to create their own portal PIN. The invitation is tied to one customer and this workspace.</p>
       <input className="input" value={linkSearch} onChange={(e) => setLinkSearch(e.target.value)} placeholder="Search customer, email or token…" aria-label="Search portal links" />
       {portalLinks.length ? (
         <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
