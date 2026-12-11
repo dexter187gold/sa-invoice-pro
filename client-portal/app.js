@@ -67,7 +67,7 @@
   }
   function portalViewToken() {
     try {
-      var q = new URLSearchParams(window.location.search).get('token')
+      var params = new URLSearchParams(window.location.search)\n      var q = params.get('invite') || params.get('token')
       if (q) {
         localStorage.setItem(PORTAL_TOKEN_KEY, q)
         return q
@@ -243,6 +243,53 @@
     foot.style.marginTop = '1.5rem'
     foot.textContent = 'Powered by SA Invoice Pro'
     app.appendChild(foot)
+  }
+
+  function renderRegister(err) {
+    if (!portalViewToken()) return renderLogin('Open the invitation link sent by your business before registering.')
+    app.innerHTML =
+      '<div class="shell"><div class="card login-card">' +
+      '<div class="reticle" aria-hidden="true"><span></span></div>' +
+      '<div class="eyebrow">Secure customer invitation</div>' +
+      '<h1>Create your portal access</h1>' +
+      '<p class="muted">Use the same email address registered with the business that sent this invitation. Your PIN will be used for future sign-ins.</p>' +
+      '<label>Your name</label><input id="reg-name" type="text" autocomplete="name" maxlength="120" />' +
+      '<label>Registered email</label><input id="reg-email" type="email" autocomplete="email" required />' +
+      '<label>Create PIN (6–12 characters)</label><input id="reg-pin" type="password" autocomplete="new-password" minlength="6" maxlength="12" />' +
+      '<label>Confirm PIN</label><input id="reg-confirm" type="password" autocomplete="new-password" minlength="6" maxlength="12" />' +
+      '<div style="margin-top:1rem"><button class="btn" id="register-go" style="width:100%">Create secure portal account</button></div>' +
+      (err ? '<p class="err">' + esc(err) + '</p>' : '') +
+      '<div style="margin-top:.75rem"><button class="btn btn-secondary" id="back-login" style="width:100%">Already registered? Sign in</button></div>' +
+      '</div></div>'
+    document.getElementById('register-go').onclick = doRegister
+    document.getElementById('reg-confirm').onkeydown = function (e) { if (e.key === 'Enter') doRegister() }
+    document.getElementById('back-login').onclick = function () { renderLogin() }
+  }
+
+  async function doRegister() {
+    var name = (document.getElementById('reg-name').value || '').trim()
+    var email = (document.getElementById('reg-email').value || '').trim().toLowerCase()
+    var pin = (document.getElementById('reg-pin').value || '').trim()
+    var confirmPin = (document.getElementById('reg-confirm').value || '').trim()
+    var btn = document.getElementById('register-go')
+    if (!email || !pin) return renderRegister('Email and PIN are required.')
+    if (pin.length < 6 || pin.length > 12) return renderRegister('Choose a PIN between 6 and 12 characters.')
+    if (pin !== confirmPin) return renderRegister('The PIN entries do not match.')
+    btn.disabled = true
+    btn.textContent = 'Creating account…'
+    try {
+      var result = await api('/api/client-portal/register-from-link', {
+        method: 'POST',
+        body: JSON.stringify({ inviteToken: portalViewToken(), name: name, email: email, pin: pin }),
+      })
+      if (!result.token) throw new Error('The portal server did not return a secure session.')
+      setToken(result.token)
+      try { if (result.company) localStorage.setItem(COMPANY_KEY, JSON.stringify(result.company)) } catch (e) {}
+      showToast('Your customer portal account is ready.')
+      await showApp()
+    } catch (e) {
+      renderRegister(e.message || 'Registration failed')
+    }
   }
 
   async function doLogin() {
