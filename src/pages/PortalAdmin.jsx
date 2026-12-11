@@ -97,12 +97,12 @@ export default function PortalAdmin() {
 
   async function revokeInvite(link) {
     const customer = link.clientName || link.clientEmail || 'this customer'
-    if (!window.confirm('Revoke the magic link for ' + customer + '? Anyone using this invitation will lose access. Existing portal accounts are not deleted.')) return
+    if (!window.confirm(`Revoke the magic link for ${customer}? Anyone using this invitation will lose access. Existing portal accounts are not deleted.`)) return
     setBusyLink(link.token); setError(''); setNotice('')
     try {
       await Sync.revokePortalLink(link.token)
       setPortalLinks((rows) => rows.filter((row) => row.token !== link.token))
-      setNotice('Magic link revoked. The customer's existing login account remains unchanged.')
+      setNotice("Magic link revoked. The customer's existing login account remains unchanged.")
     } catch (e) { setError(e?.message || 'Could not revoke invitation') }
     finally { setBusyLink('') }
   }
