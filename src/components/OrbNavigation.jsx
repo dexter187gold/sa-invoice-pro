@@ -102,17 +102,17 @@ export default function OrbNavigation({ accessStatus, isOwner = false }) {
     }
     if (clickTimer.current) window.clearTimeout(clickTimer.current)
     clickTimer.current = window.setTimeout(() => {
-      setFlowOpen((value) => !value)
       setMenuOpen(false)
+      setFlowOpen((value) => !value)
       clickTimer.current = null
-    }, 240)
+    }, 360)
   }
 
   const handleDoubleClick = () => {
     if (clickTimer.current) window.clearTimeout(clickTimer.current)
     clickTimer.current = null
     setFlowOpen(false)
-    setMenuOpen(true)
+    setMenuOpen((value) => !value)
   }
 
   const renderRail = (items, side) => (
@@ -132,9 +132,10 @@ export default function OrbNavigation({ accessStatus, isOwner = false }) {
     <>
       <style>{`
         .sa-orb-dock{position:fixed;z-index:80;left:0;right:0;bottom:calc(7px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.4vw,18px);padding:0 8px;pointer-events:none}
-        .orb-rail{position:absolute;top:50%;display:flex;align-items:center;gap:clamp(3px,.7vw,10px);max-width:calc((100vw - 104px)/2);min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;pointer-events:auto;padding:7px 2px;opacity:0;visibility:hidden;transform:translateY(-50%) scale(.92);transition:opacity .24s ease,transform .3s cubic-bezier(.2,.8,.2,1),visibility .24s}
-        .sa-orb-dock.is-flow-open .orb-rail{opacity:1;visibility:visible;transform:translateY(-50%) scale(1)}
-        .orb-rail-left{left:6px}.orb-rail-right{right:6px}.orb-rail::-webkit-scrollbar{display:none}
+        .orb-rail{position:absolute;top:50%;display:flex;align-items:center;gap:clamp(3px,.7vw,10px);max-width:calc((100vw - 104px)/2);min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;pointer-events:none;padding:7px 2px;opacity:0;visibility:hidden;transform:translateY(-50%) scale(.18);transition:opacity .26s ease,transform .38s cubic-bezier(.18,.85,.25,1),visibility .26s;will-change:transform,opacity}
+        .sa-orb-dock.is-flow-open .orb-rail{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(-50%) scale(1)}
+        .orb-rail-left{left:6px;transform-origin:right center;transform:translate(72%, -50%) scale(.18)}.orb-rail-right{right:6px;transform-origin:left center;transform:translate(-72%, -50%) scale(.18)}
+        .sa-orb-dock.is-flow-open .orb-rail-left{transform:translate(0,-50%) scale(1)}.sa-orb-dock.is-flow-open .orb-rail-right{transform:translate(0,-50%) scale(1)}.orb-rail::-webkit-scrollbar{display:none}
         .orb-shortcut{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:48px;padding:5px 7px;border:1px solid transparent;border-radius:12px;color:var(--text);text-decoration:none;background:color-mix(in srgb,var(--card,#111827) 88%,transparent);backdrop-filter:blur(16px);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
         .orb-shortcut.active{border-color:color-mix(in srgb,var(--green,#16a34a) 55%,transparent);color:var(--green,#16a34a);background:color-mix(in srgb,var(--green,#16a34a) 12%,var(--card,#111827))}
         .orb-shortcut-icon{font-size:19px;line-height:1.15;font-weight:800}.orb-shortcut-label{font-size:9px;font-weight:700;white-space:nowrap}
