@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Sync } from '../lib/sync'
 import { openWhatsApp, openEmail } from '../lib/share'
 import { readMediaBlob } from '../lib/mediaOpfs'
+import { CLIENT_PORTAL_URL } from '../config'
 
 function blobAsDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -52,8 +53,10 @@ export default function PortalCard({
     setBusy(true)
     try {
       const data = preparePortal ? await preparePortal(client) : await Sync.createPortalLink(client.id, { days: 90 })
-      setLink(data)
-      onCreated?.(data)
+      const inviteUrl = data?.token ? `${String(CLIENT_PORTAL_URL || '').replace(/\\/$/, '')}/?invite=${encodeURIComponent(data.token)}` : data?.url
+      const portalData = { ...data, url: inviteUrl || data?.url, inviteUrl: inviteUrl || data?.url }
+      setLink(portalData)
+      onCreated?.(portalData)
       let issued = null
       const email = String(client.email || '').trim().toLowerCase()
       if (email.includes('@') && Sync.issueClientPortalLogin) {
@@ -66,7 +69,7 @@ export default function PortalCard({
           })
           const pin = issued?.pin || issued?.account?.pin || issued?.temporaryPin
           const user = issued?.username || issued?.email || email
-          if (pin) setLogin({ username: user, email, pin, portalUrl: issued?.url || data?.url })
+          if (pin) setLogin({ username: user, email, pin, portalUrl: inviteUrl || issued?.url || data?.url })
         } catch (e) {
           console.warn('[PortalCard] issue login', e?.message || e)
         }
