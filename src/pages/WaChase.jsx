@@ -7,11 +7,13 @@ import {
   buildChaseList,
   buildCollectionChaseList,
   buildLiveExampleMessage,
+  buildChaseMessage,
   waMeUrl,
 } from '../lib/chasePack'
 import { sendWhatsAppText, hasCloudCredentials } from '../lib/whatsapp'
 import { toWaNumber } from '../lib/share'
 import { CLIENT_PORTAL_URL } from '../config'
+import { Sync } from '../lib/sync'
 import PageInsightsBar from '../components/PageInsightsBar'
 
 const CHASE_LOG_KEY = 'saip_chase_log_v1'
@@ -68,11 +70,9 @@ export default function WaChase() {
     return () => { alive = false }
   }, [])
 
-  const portalUrl = CLIENT_PORTAL_URL || ''
-  const chaseOpts = useMemo(
-    () => (includePortal && portalUrl ? { portalUrl } : {}),
-    [includePortal, portalUrl],
-  )
+  // A real invitation token is created only when the user sends an individual chase.
+  // Preview rows intentionally do not contain a generic, non-customer-specific portal URL.
+  const chaseOpts = useMemo(() => ({}), [])
 
   const invoiceRows = useMemo(
     () => buildChaseList(invoices || [], clients || [], company || {}, chaseOpts),
@@ -149,23 +149,47 @@ export default function WaChase() {
     if (!row) return
     setBusyId(row.id)
     try {
-      const result = await sendWhatsAppText(row.phone, row.message)
+      let message = row.message
+      let portalReady = false
+      let portalSkipped = false
+
+      if (includePortal) {
+        try {
+          if (!Sync.isLoggedIn()) throw new Error('Connect cloud sync before creating customer portal invitations')
+          if (!row.client?.id) throw new Error('This chase item has no linked customer record')
+          const invitation = await Sync.createPortalLink(row.client.id, { days: 90 })
+          if (!invitation?.token) throw new Error('The portal server did not return an invitation token')
+          const inviteUrl = `${String(CLIENT_PORTAL_URL || '').replace(/\/+$/, '')}/?invite=${encodeURIComponent(invitation.token)}`
+          if (row.kind === 'invoice') {
+            message = buildChaseMessage(row.inv, row.client, company || {}, { portalUrl: inviteUrl })
+          } else {
+            message += `\n\nOpen your secure customer portal invitation to register, view your service history and documents: ${inviteUrl}`
+          }
+          portalReady = true
+        } catch (portalError) {
+          portalSkipped = true
+          console.warn('[wa-chase] portal invitation not created', portalError?.message || portalError)
+        }
+      }
+
+      const result = await sendWhatsAppText(row.phone, message)
       const mode = result?.mode || 'wa.me'
       if (result?.ok !== false) {
         markDone(row.id)
         toast(
-          mode === 'cloud'
+          (mode === 'cloud'
             ? `Cloud API sent · ${row.client?.name || row.phone}`
-            : `WhatsApp opened · tap Send · ${row.client?.name || 'contact'}`,
+            : `WhatsApp opened · tap Send · ${row.client?.name || 'contact'}`) +
+          (portalReady ? ' · customer registration link included' : portalSkipped ? ' · portal link not included; check cloud sync and customer record' : ''),
           mode === 'cloud' ? 'success' : 'info',
         )
       } else {
-        window.open(row.url, '_blank', 'noopener,noreferrer')
+        window.open(waMeUrl(row.phone, message), '_blank', 'noopener,noreferrer')
         markDone(row.id)
-        toast('Opened wa.me fallback — tap Send in WhatsApp', 'info')
+        toast('Opened WhatsApp fallback — tap Send' + (portalReady ? ' · registration link included' : portalSkipped ? ' · no portal invitation' : ''), 'info')
       }
     } catch (e) {
-      window.open(row.url, '_blank', 'noopener,noreferrer')
+      window.open(waMeUrl(row.phone, row.message), '_blank', 'noopener,noreferrer')
       markDone(row.id)
       toast(e?.message || 'Opened wa.me', 'info')
     } finally {
