@@ -15,3 +15,86 @@
 @media (min-width: 769px) {
   .ticket-split { display: grid; grid-template-columns: 1fr minmax(280px, 360px); gap: 16px; align-items: start; }
 }
+
+
+/* Device-aware screen profiles: preserve the real viewport while sizing the app canvas to a chosen target. */
+#root {
+  width: min(100%, var(--saip-design-width, 100%));
+  min-height: 100dvh;
+  margin-inline: auto;
+}
+:root[data-screen-device="android"] .shell .main {
+  min-width: 0;
+  padding-inline: clamp(10px, 3vw, 18px);
+}
+:root[data-screen-device="android"] .form-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+:root[data-screen-device="android"] .ticket-split {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+:root[data-screen-device="android"] .btn,
+:root[data-screen-device="android"] button,
+:root[data-screen-device="android"] input,
+:root[data-screen-device="android"] select,
+:root[data-screen-device="android"] textarea {
+  min-height: 42px;
+}
+:root[data-screen-device="tablet"] .shell .main {
+  min-width: 0;
+  padding-inline: clamp(14px, 2.5vw, 24px);
+}
+:root[data-screen-device="desktop"] .shell .main {
+  min-width: 0;
+  padding-inline: clamp(18px, 2vw, 32px);
+}
+:root[data-screen-density="comfortable"] .card,
+:root[data-screen-density="comfortable"] .list-card {
+  padding: clamp(14px, 1.4vw, 20px);
+}
+:root[data-screen-density="compact"] .card,
+:root[data-screen-density="compact"] .list-card {
+  padding: 10px;
+}
+:root[data-screen-density="compact"] .data-table-wrap td,
+:root[data-screen-density="compact"] .data-table-wrap th {
+  padding: 6px 8px;
+}
+.display-settings { gap: 14px; }
+.display-current {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.display-current strong { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.display-density-options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.display-preview {
+  width: min(100%, 440px);
+  margin: 0 auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-2, var(--card));
+}
+.display-preview-head { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.display-preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.display-preview-grid i { display: block; height: 38px; border-radius: 7px; background: var(--surface-3, var(--border)); }
+.display-preview-lines { display: grid; gap: 7px; margin-bottom: 10px; }
+.display-preview-lines i { display: block; height: 8px; width: 100%; border-radius: 6px; background: var(--border); }
+.display-preview-lines i:nth-child(2) { width: 82%; }
+.display-preview-lines i:nth-child(3) { width: 91%; }
+.display-preview-lines i:nth-child(4) { width: 64%; }
+@media (max-width: 430px) {
+  .display-current { grid-template-columns: 1fr; }
+  .page-header { align-items: stretch; }
+}
+@media (min-width: 769px) and (max-width: 1024px) {
+  .shell .main { padding-inline: 14px; }
+}
+@media (min-width: 1280px) {
+  .shell .main { padding-inline: clamp(24px, 2.2vw, 42px); }
+}
+@media (min-width: 1600px) {
+  .shell .main { padding-inline: 36px; }
+}
