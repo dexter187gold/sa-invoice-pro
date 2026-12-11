@@ -6,6 +6,9 @@ import { PageFade } from '../components/ui'
 export default function PortalAdmin() {
   const [state, setState] = useState('loading')
   const [accounts, setAccounts] = useState([])
+  const [portalLinks, setPortalLinks] = useState([])
+  const [linkSearch, setLinkSearch] = useState('')
+  const [busyLink, setBusyLink] = useState('')
   const [busyEmail, setBusyEmail] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -20,8 +23,9 @@ export default function PortalAdmin() {
     try {
       // The server scopes this list to the authenticated workspace owner ID.
       // Do not rely on a possibly stale local team-role cache to hide Enterprise features.
-      const data = await Sync.listClientPortalAccounts()
+      const [data, links] = await Promise.all([Sync.listClientPortalAccounts(), Sync.listPortalLinks()])
       setAccounts(Array.isArray(data.accounts) ? data.accounts : [])
+      setPortalLinks(Array.isArray(links.portals) ? links.portals : [])
       setState('ready')
     } catch (e) {
       setError(e?.message || 'Could not load client portal accounts')
@@ -70,6 +74,39 @@ export default function PortalAdmin() {
     finally { setBusyEmail('') }
   }
 
+  async function copyInvite(link) {
+    const url = link.inviteUrl || link.url || ''
+    if (!url) return setError('No invitation URL is available for this link.')
+    try {
+      await navigator.clipboard.writeText(url)
+      setNotice('Customer invitation link copied.')
+    } catch {
+      setNotice('Clipboard unavailable. Open the link and copy its address manually.')
+    }
+  }
+
+  async function extendInvite(link) {
+    setBusyLink(link.token); setError(''); setNotice('')
+    try {
+      const result = await Sync.extendPortalLink(link.token, 30)
+      setPortalLinks((rows) => rows.map((row) => row.token === link.token ? { ...row, expires: result.expires, expired: false } : row))
+      setNotice('Invitation extended by 30 days.')
+    } catch (e) { setError(e?.message || 'Could not extend invitation') }
+    finally { setBusyLink('') }
+  }
+
+  async function revokeInvite(link) {
+    const customer = link.clientName || link.clientEmail || 'this customer'
+    if (!window.confirm('Revoke the magic link for ' + customer + '? Anyone using this invitation will lose access. Existing portal accounts are not deleted.')) return
+    setBusyLink(link.token); setError(''); setNotice('')
+    try {
+      await Sync.revokePortalLink(link.token)
+      setPortalLinks((rows) => rows.filter((row) => row.token !== link.token))
+      setNotice('Magic link revoked. The customer's existing login account remains unchanged.')
+    } catch (e) { setError(e?.message || 'Could not revoke invitation') }
+    finally { setBusyLink('') }
+  }
+
   return <PageFade>
     <div className="page-header"><div><h1>Client portal administration</h1><p className="subtitle">Manage portal access for clients in your verified workspace.</p></div><button className="btn btn-outline" onClick={load}>Refresh</button></div>
     <p><Link to="/clients">← Back to clients</Link></p>
@@ -78,6 +115,42 @@ export default function PortalAdmin() {
     {state === 'error' && <div className="card" role="alert">{error}</div>}
     {error && state !== 'error' && <div className="card" role="alert">{error}</div>}
     {notice && <div className="card" role="status">{notice}</div>}
+    <section className="card" style={{ marginTop: 14 }}>
+      <div className="page-header" style={{ marginBottom: 10 }}>
+        <div><h2 style={{ margin: 0 }}>Magic portal links</h2><p className="muted" style={{ margin: '5px 0 0' }}>Manage customer-specific invitations sent from Clients, invoices and WhatsApp chase. Customers can register using the email address saved on their customer record.</p></div>
+        <span className="badge">{portalLinks.length} links</span>
+      </div>
+      <input className="input" value={linkSearch} onChange={(e) => setLinkSearch(e.target.value)} placeholder="Search customer, email or token…" aria-label="Search portal links" />
+      {portalLinks.length ? (
+        <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+          {portalLinks.filter((item) => [item.clientName, item.clientEmail, item.token].join(' ').toLowerCase().includes(linkSearch.toLowerCase())).map((item) => {
+            const expired = item.expired || (item.expires && new Date(item.expires).getTime() <= Date.now())
+            const url = item.inviteUrl || item.url
+            return <article className="card" key={item.token} style={{ padding: 12, margin: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0 }}>
+                  <strong>{item.clientName || 'Customer portal'}</strong>
+                  <div className="muted" style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{item.clientEmail || 'No email on customer record'} · Client ID {item.clientId || '—'}</div>
+                  <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>Created {item.createdAt ? new Date(item.createdAt).toLocaleString() : '—'} · Expires {item.expires ? new Date(item.expires).toLocaleString() : 'Never'} · {item.publishedAttachmentCount || 0} shared files</div>
+                  <div style={{ marginTop: 5 }}><span className="badge">{expired ? 'Expired' : 'Active invitation'}</span></div>
+                </div>
+              </div>
+              <input className="input" readOnly value={url || ''} onFocus={(e) => e.target.select()} style={{ marginTop: 10, fontSize: 12 }} aria-label="Customer invitation URL" />
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 9 }}>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => copyInvite(item)}>Copy invitation</button>
+                {url && <a className="btn btn-outline btn-sm" href={url} target="_blank" rel="noreferrer">Open</a>}
+                <button type="button" className="btn btn-outline btn-sm" disabled={!!busyLink} onClick={() => extendInvite(item)}>{busyLink === item.token ? 'Updating…' : 'Extend 30 days'}</button>
+                <button type="button" className="btn btn-danger btn-sm" disabled={!!busyLink} onClick={() => revokeInvite(item)}>Revoke link</button>
+              </div>
+            </article>
+          })}
+        </div>
+      ) : <p className="muted" style={{ marginBottom: 0 }}>No magic links yet. Create one from a customer profile or send a customer-specific invitation from WhatsApp chase.</p>}
+    </section>
+    <section className="card" style={{ marginTop: 14 }}>
+      <h2 style={{ marginTop: 0 }}>Registered customer accounts</h2>
+      <p className="muted" style={{ marginTop: -4 }}>Login accounts created by your business or registered by customers through an invitation.</p>
+    </section>
     {newPin && <div className="card"><strong>Replacement PIN for {newPin.email}</strong><p style={{ fontSize: 24, fontWeight: 800, letterSpacing: 3 }}>{newPin.pin}</p><button className="btn btn-outline" onClick={() => navigator.clipboard?.writeText(newPin.email + '\\nPIN: ' + newPin.pin).then(() => setNotice('PIN copied. Share it through a trusted channel.')).catch(() => setError('Clipboard unavailable; select and copy the PIN manually.'))}>Copy login details</button><button className="btn btn-outline" style={{ marginLeft: 8 }} onClick={() => setNewPin(null)}>Hide PIN</button></div>}
     {state === 'ready' && (accounts.length ? accounts.map((acc) => <div className="card" key={acc.email}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, alignItems: 'start' }}>
