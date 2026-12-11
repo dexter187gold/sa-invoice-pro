@@ -126,6 +126,22 @@ export default function Shell({ children, sections: sectionsProp }) {
 
   return (
     <>
+      <style>{`
+        .desktop-account-actions{display:none}
+        @media(min-width:769px){
+          .desktop-account-actions{position:fixed;z-index:110;top:12px;right:18px;display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border,#334155);border-radius:14px;background:var(--card,rgba(15,23,42,.94));box-shadow:0 8px 26px rgba(0,0,0,.14);backdrop-filter:blur(14px)}
+          .desktop-account-actions .account-identity{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted);padding:0 5px}
+          .desktop-account-actions button{min-height:36px;white-space:nowrap}
+          .desktop-account-actions .desktop-signout{border-color:rgba(220,38,38,.42);color:var(--danger,#dc2626)}
+        }
+      `}</style>
+      {useBottom ? (
+        <div className="desktop-account-actions" aria-label="Desktop account controls">
+          <span className="account-identity" title={user?.email || user?.name || 'Signed in'}>{user?.email || user?.name || 'Account'}</span>
+          <button type="button" className="btn btn-outline" onClick={handleLock} title="Lock workspace" aria-label="Lock workspace">🔒 Lock</button>
+          <button type="button" className="btn btn-outline desktop-signout" onClick={handleSignOut} title="Sign out of SA Invoice Pro" aria-label="Sign out of SA Invoice Pro">↪ Sign out</button>
+        </div>
+      ) : null}
       <OfflineBanner />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       {gesturesOn ? (
