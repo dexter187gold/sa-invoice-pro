@@ -53,7 +53,7 @@ export default function PortalCard({
     setBusy(true)
     try {
       const data = preparePortal ? await preparePortal(client) : await Sync.createPortalLink(client.id, { days: 90 })
-      const inviteUrl = data?.token ? `${String(CLIENT_PORTAL_URL || '').replace(/\\/$/, '')}/?invite=${encodeURIComponent(data.token)}` : data?.url
+      const inviteUrl = data?.token ? `${String(CLIENT_PORTAL_URL || '').replace(/\/+$/, '')}/?invite=${encodeURIComponent(data.token)}` : data?.url
       const portalData = { ...data, url: inviteUrl || data?.url, inviteUrl: inviteUrl || data?.url }
       setLink(portalData)
       onCreated?.(portalData)
