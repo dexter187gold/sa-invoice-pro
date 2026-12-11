@@ -9,6 +9,7 @@ import { registerPwa } from './lib/registerPwa'
 import { loadSavedBusinessType } from './lib/businessTypes'
 import { applyWhiteLabel, loadWhiteLabel } from './lib/whiteLabel'
 import { applyUiLayoutOnBoot } from './lib/uiLayout'
+import { applyScreenProfileOnBoot } from './lib/screenProfile'
 import { applyPaystackReturnFromUrl, flushPendingPaystackRefs } from './lib/paystackApply'
 
 try {
@@ -48,6 +49,7 @@ try { registerPwa() } catch {}
 try { applyWhiteLabel(loadWhiteLabel()) } catch {}
 try { initFont() } catch {}
 try { applyUiLayoutOnBoot() } catch {}
+try { applyScreenProfileOnBoot() } catch {}
 try {
   ;(async () => {
     try {
