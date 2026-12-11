@@ -17,6 +17,7 @@ import { readProfilePrefs, saveProfilePrefs } from '../lib/profilePreferences'
 import CompanyProfileForm from '../components/CompanyProfileForm'
 import ThemePicker from '../components/ThemePicker'
 import LayoutSettingsCard from '../components/LayoutSettingsCard'
+import DisplaySettingsCard from '../components/DisplaySettingsCard'
 import CompanyLogoField from '../components/CompanyLogoField'
 import { companyToForm, formToCompanyPayload, validateCompanyForm } from '../lib/companyProfile'
 import { loadDemoWorkspace } from '../lib/demoData'
@@ -158,6 +159,7 @@ export default function Settings() {
     { id: 'data', label: 'Backup' },
     { id: 'cloud', label: 'Cloud' },
     { id: 'look', label: 'Look' },
+    { id: 'display', label: 'Display' },
     { id: 'security', label: 'Security' },
     { id: 'ops', label: 'Ops' },
   ]
@@ -307,6 +309,12 @@ export default function Settings() {
           <div className="card form-grid" style={{ marginTop: 12 }}>
             <ThemePicker setTheme={setTheme} toast={toast} />
             <LayoutSettingsCard toast={toast} />
+          </div>
+        )}
+
+        {tab === 'display' && (
+          <div className="card" style={{ marginTop: 12 }}>
+            <DisplaySettingsCard toast={toast} />
           </div>
         )}
 
