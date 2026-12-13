@@ -1,4 +1,15 @@
+## 6.83.0
+
+### Improved
+- WhatsApp Inbox Smart Suggest AI prompt: tighter desk-style rules (ZA tone, short practical replies, *bold* key points, explicit next-step, no fluff, respect open job/invoice context, optional Afrikaans when inbound is AF).
+- Version alignment across package, config, version.json, README, CHANGELOG.
+
+### Notes
+- Paste inbound message in Inbox → Smart suggest now produces more natural, actionable WhatsApp replies when cloud AI is available.
+- App version **6.83.0**.
+
 ## 6.82.0
+
 
 ### Improved
 - WhatsApp Inbox Smart Suggest AI prompt: warmer ZA tone, better context use (job device + status, invoice), clearer rules for short practical replies with *bold* and next-step endings.
