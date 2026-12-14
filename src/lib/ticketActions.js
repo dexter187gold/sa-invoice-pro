@@ -4,23 +4,21 @@
 import * as db from './db'
 import { STORES } from './db'
 import { withTicketArchivePatch, isTerminalTicketStatus } from './recordArchive.js'
+import { fireWebhook } from './webhooks.js'
 
 export const TICKET_FLOW = {
-  // Client-approval path uses draft; desk work starts at open
   draft: ['open', 'closed'],
   open: ['in_progress', 'waiting', 'closed', 'draft'],
   in_progress: ['waiting', 'resolved', 'open'],
   waiting: ['in_progress', 'resolved', 'closed', 'open'],
   resolved: ['closed', 'open'],
   closed: ['open'],
-  // Legacy aliases normalized in normalizeTicketStatus()
   new: ['open', 'in_progress', 'closed'],
   diagnosing: ['in_progress', 'waiting', 'open'],
   waiting_parts: ['in_progress', 'waiting', 'open'],
   ready: ['resolved', 'closed', 'in_progress'],
 }
 
-/** Map legacy / alias statuses onto the core machine */
 export function normalizeTicketStatus(status) {
   const s = String(status || 'open').toLowerCase()
   const map = {
@@ -50,7 +48,6 @@ export function canTransition(from, to) {
   return allowed.includes(to) || allowed.includes(t) || (TICKET_FLOW[f] || []).includes(t)
 }
 
-/** Human-readable transition matrix for docs / UI hints */
 export function describeTicketFlow() {
   return Object.entries(TICKET_FLOW)
     .filter(([k]) => !['new', 'diagnosing', 'waiting_parts', 'ready'].includes(k))
@@ -68,11 +65,9 @@ export async function setTicketStatus(ticketId, status, note, { force = false } 
     const allowed = nextStatuses(from).join(', ') || 'none'
     throw new Error(`Cannot move job from "${from}" to "${status}". Allowed: ${allowed}`)
   }
-  // Block desk jumps while waiting on client approval (unless force)
   if (!force && t.approvalStatus === 'awaiting_client_approval' && status !== 'draft' && status !== from) {
     throw new Error('Job is awaiting client approval — approve/reject on portal, or cancel approval first')
   }
-  // Resolved/closed are archived for history — never deleted by status change
   const patch = withTicketArchivePatch(t, {
     status,
     note: note || undefined,
@@ -86,6 +81,24 @@ export async function setTicketStatus(ticketId, status, note, { force = false } 
     patch.approvalDecidedAt = new Date().toISOString()
   }
   await db.put(store, patch)
+  try {
+    await fireWebhook('ticket.status_changed', {
+      ticketId,
+      from,
+      to: status,
+      note: note || null,
+      title: patch.title || t.title || null,
+      clientId: patch.clientId || t.clientId || null,
+    })
+    if (status === 'resolved' || status === 'closed') {
+      await fireWebhook('ticket.done', {
+        ticketId,
+        status,
+        title: patch.title || t.title || null,
+        clientId: patch.clientId || t.clientId || null,
+      })
+    }
+  } catch {}
   return patch
 }
 
@@ -246,7 +259,6 @@ export async function invoiceFromTicket(ticket, opts = {}) {
   return inv
 }
 
-/** Soft-delete job card into recycle bin (Settings → Backup). Intentional removal only. */
 export async function softDeleteTicket(id, meta = {}) {
   const { softDelete } = await import('./recycleBin.js')
   return softDelete(STORES.tickets || 'tickets', id, { reason: 'user-delete', ...meta })
