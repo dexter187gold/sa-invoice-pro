@@ -1,26 +1,4 @@
 /** POPIA-oriented helpers: consent, access, retention, erase guidance (local workspace). */
-export function exportClientPack(client, { invoices = [], tickets = [], payments = [], quotes = [] } = {}) {
-  const id = String(client?.id)
-  return {
-    exportedAt: new Date().toISOString(),
-    purpose: 'data_subject_access_request',
-    client,
-    invoices: invoices.filter((i) => String(i.clientId) === id),
-    tickets: tickets.filter((t) => String(t.clientId) === id),
-    payments: payments.filter((p) => String(p.clientId) === id),
-    quotes: quotes.filter((q) => String(q.clientId) === id),
-  }
-}
-
-export function downloadJson(filename, data) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
-}
 
 const CONSENT_KEY = 'saip_popia_consents'
 const RETENTION_KEY = 'saip_popia_retention'
@@ -28,15 +6,16 @@ const OPERATOR_KEY = 'saip_popia_operator'
 
 export function loadConsents() {
   try {
-    return JSON.parse(localStorage.getItem(CONSENT_KEY) || '[]')
+    const raw = JSON.parse(localStorage.getItem(CONSENT_KEY) || '[]')
+    return Array.isArray(raw) ? raw : []
   } catch {
     return []
   }
 }
 
-export function recordConsent({ clientId, type = 'processing', note = '' }) {
+export function logConsent({ clientId, type = 'service', note = '' } = {}) {
   const row = {
-    id: `consent-${Date.now()}`,
+    id: 'c_' + Date.now().toString(36),
     clientId: clientId || null,
     type,
     note: String(note || '').slice(0, 200),
@@ -117,4 +96,33 @@ export function popiaNoticeText(company) {
     'You may request access, correction, or deletion subject to legal retention (e.g. tax invoices). ' +
     'Contact the business using the details on your invoice or statement.'
   )
+}
+
+/** Months → cutoff ISO date */
+export function retentionCutoffIso(months) {
+  const m = Math.max(1, Number(months) || 12)
+  const d = new Date()
+  d.setMonth(d.getMonth() - m)
+  return d.toISOString()
+}
+
+/**
+ * Soft-anonymise clients older than retention window.
+ * Does NOT hard-delete tax invoices — only redacts client PII when stale.
+ */
+export async function purgeExpiredClients(dbApi, storeName = 'clients', policy) {
+  const pol = policy || loadRetentionPolicy()
+  const cutoff = retentionCutoffIso(pol.clientsMonths)
+  const rows = (await dbApi.getAll(storeName)) || []
+  let redacted = 0
+  let skipped = 0
+  for (const c of rows) {
+    if (c.popiaRedacted) { skipped++; continue }
+    const stamp = c.updatedAt || c.createdAt || c.lastInvoiceAt || ''
+    if (!stamp || String(stamp) > cutoff) { skipped++; continue }
+    if (c.hasOpenBalance) { skipped++; continue }
+    await dbApi.put(storeName, anonymizeClientRecord(c))
+    redacted++
+  }
+  return { scanned: rows.length, redacted, skipped, cutoff }
 }
