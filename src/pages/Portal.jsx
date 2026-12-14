@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { formatMoney } from '../lib/money'
 import { applyClientApproval, jobReference } from '../lib/jobCardApproval'
+import { fireWebhook } from '../lib/webhooks'
 import { CLIENT_PORTAL_URL, SYNC_API_URL } from '../config'
 
 function cardStyle() {
@@ -55,13 +56,6 @@ export default function Portal() {
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState(null)
   const [msg, setMsg] = useState('')
-  const [registerName, setRegisterName] = useState('')
-  const [registerEmail, setRegisterEmail] = useState('')
-  const [registerPin, setRegisterPin] = useState('')
-  const [registerConfirm, setRegisterConfirm] = useState('')
-  const [registerBusy, setRegisterBusy] = useState(false)
-  const [registered, setRegistered] = useState(false)
-  const portalToken = new URLSearchParams(location.search).get('invite') || new URLSearchParams(location.search).get('token') || params.token || String(params['*'] || '').split('/')[0] || ''
 
   useEffect(() => {
     let alive = true
@@ -71,21 +65,39 @@ export default function Portal() {
       try {
         const boot = typeof window !== 'undefined' ? window.__SA_PORTAL_DATA__ : null
         if (boot) {
-          if (alive) setData(boot)
+          if (alive) {
+            setData(boot)
+            try {
+              fireWebhook('portal.access', {
+                clientId: boot?.client?.id || null,
+                source: 'boot',
+              })
+            } catch {}
+          }
           return
         }
         const qs = new URLSearchParams(location.search)
-        const token = qs.get('invite') || qs.get('token') || params.token || String(params['*'] || '').split('/')[0] || localStorage.getItem('sa_portal_token') || ''
+        const token = qs.get('token') || params.token || localStorage.getItem('sa_portal_token') || ''
         if (!token) {
           if (alive) setError('Open a portal link from your service provider to view this page.')
           return
         }
-        const base = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SYNC_API_URL) || ''
-        const url = base ? `${base.replace(/\/$/, '')}/api/portal/${encodeURIComponent(token)}` : `/api/portal/${encodeURIComponent(token)}`
+        const base = SYNC_API_URL || CLIENT_PORTAL_URL || ''
+        const url = base
+          ? `${String(base).replace(/\/$/, '')}/api/portal/${encodeURIComponent(token)}`
+          : `/api/portal/${encodeURIComponent(token)}`
         const res = await fetch(url)
         if (!res.ok) throw new Error('Portal link expired or invalid')
         const json = await res.json()
-        if (alive) setData(json)
+        if (alive) {
+          setData(json)
+          try {
+            fireWebhook('portal.access', {
+              clientId: json?.client?.id || json?.workspace?.client?.id || null,
+              source: 'app-portal',
+            })
+          } catch {}
+        }
       } catch (e) {
         if (alive) setError(e?.message || 'Could not load portal')
       } finally {
@@ -129,9 +141,9 @@ export default function Portal() {
       try {
         const qs = new URLSearchParams(location.search)
         const token = qs.get('token') || params.token || localStorage.getItem('sa_portal_token') || ''
-        const base = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SYNC_API_URL) || ''
+        const base = SYNC_API_URL || ''
         const url = base
-          ? `${base.replace(/\/$/, '')}/api/portal/${encodeURIComponent(token)}/jobs/${encodeURIComponent(ticket.id)}/approval`
+          ? `${String(base).replace(/\/$/, '')}/api/portal/${encodeURIComponent(token)}/jobs/${encodeURIComponent(ticket.id)}/approval`
           : `/api/portal/${encodeURIComponent(token)}/jobs/${encodeURIComponent(ticket.id)}/approval`
         const res = await fetch(url, {
           method: 'POST',
@@ -161,31 +173,6 @@ export default function Portal() {
     }
   }
 
-  const registerFromInvitation = async (event) => {
-    event.preventDefault()
-    if (!portalToken) return setMsg('Open the invitation link sent by your business before registering.')
-    if (registerPin.length < 6 || registerPin.length > 12) return setMsg('Choose a PIN between 6 and 12 characters.')
-    if (registerPin !== registerConfirm) return setMsg('The PIN entries do not match.')
-    setRegisterBusy(true)
-    setMsg('')
-    try {
-      const base = String(SYNC_API_URL || '').replace(/\/+$/, '')
-      const response = await fetch(base + '/api/client-portal/register-from-link', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inviteToken: portalToken, name: registerName, email: registerEmail, pin: registerPin }),
-      })
-      const result = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(result.error || result.message || 'Could not register your portal account')
-      setRegistered(true)
-      setMsg('Your customer portal account has been created. Keep your email and PIN safe for future sign-ins.')
-    } catch (error) {
-      setMsg(error?.message || 'Registration failed. Please contact the business that sent the invitation.')
-    } finally {
-      setRegisterBusy(false)
-    }
-  }
-
   if (loading) return <div style={{ padding: 24 }}>Loading portal…</div>
   if (error) return <div style={{ padding: 24 }}><h1>Client portal</h1><p>{error}</p></div>
 
@@ -197,30 +184,6 @@ export default function Portal() {
         <p className="muted" style={{ margin: 0 }}>Invoices, quotes, and job history for your account.</p>
       </header>
       {msg ? <div style={{ ...cardStyle(), marginBottom: 16 }}>{msg}</div> : null}
-      {portalToken && !registered && (
-        <section style={cardStyle()}>
-          <h2 style={{ fontSize: 18, margin: '0 0 6px' }}>Register for your customer portal</h2>
-          <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>Create your own secure sign-in using the email address already registered with this business. This invitation is linked to your customer account.</p>
-          <form onSubmit={registerFromInvitation} style={{ display: 'grid', gap: 9 }}>
-            <label className="label" htmlFor="portal-register-name">Your name</label>
-            <input id="portal-register-name" className="input" value={registerName} onChange={(e) => setRegisterName(e.target.value)} autoComplete="name" />
-            <label className="label" htmlFor="portal-register-email">Registered email address</label>
-            <input id="portal-register-email" className="input" type="email" required value={registerEmail} onChange={(e) => setRegisterEmail(e.target.value)} autoComplete="email" />
-            <label className="label" htmlFor="portal-register-pin">Create PIN (6–12 characters)</label>
-            <input id="portal-register-pin" className="input" type="password" minLength={6} maxLength={12} required value={registerPin} onChange={(e) => setRegisterPin(e.target.value)} autoComplete="new-password" />
-            <label className="label" htmlFor="portal-register-confirm">Confirm PIN</label>
-            <input id="portal-register-confirm" className="input" type="password" minLength={6} maxLength={12} required value={registerConfirm} onChange={(e) => setRegisterConfirm(e.target.value)} autoComplete="new-password" />
-            <button className="btn btn-primary" type="submit" disabled={registerBusy}>{registerBusy ? 'Creating account…' : 'Create portal account'}</button>
-          </form>
-        </section>
-      )}
-      {registered && (
-        <section style={cardStyle()}>
-          <strong>Registration complete</strong>
-          <p className="muted" style={{ fontSize: 13 }}>You can now sign in to your customer portal using your registered email and PIN.</p>
-          <a className="btn btn-primary" href={String(CLIENT_PORTAL_URL || '').replace(/\/+$/, '') + '/'}>Open customer portal sign-in</a>
-        </section>
-      )}
 
       <section style={{ marginBottom: 24 }}>
         <h2 style={{ fontSize: 18, margin: '0 0 12px' }}>Open invoices</h2>
@@ -264,7 +227,7 @@ export default function Portal() {
       </section>
 
       <section>
-        <h2 style={{ fontSize: 18, margin: '0 0 12px' }}>Service history & job cards (includes completed work)</h2>
+        <h2 style={{ fontSize: 18, margin: '0 0 12px' }}>Service history & job cards</h2>
         {!tickets.length ? (
           <div style={cardStyle()}>No job cards have been shared with this portal yet.</div>
         ) : tickets.map((t) => (
@@ -291,18 +254,6 @@ export default function Portal() {
             )}
             {t.approvalStatus === 'rejected' && (
               <div style={{ fontSize: 12, marginTop: 8, color: '#b91c1c' }}>You rejected this job (draft on desk).</div>
-            )}
-            {Array.isArray(t.attachments) && t.attachments.length > 0 && (
-              <div style={{ marginTop: 12 }}>
-                <b style={{ fontSize: 13 }}>Job photos & documents</b>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-                  {t.attachments.map((file) => (
-                    <a key={file.id || file.name} href={file.dataUrl} download={file.name} target="_blank" rel="noreferrer" className="btn btn-outline btn-sm">
-                      {file.name || 'Download attachment'}
-                    </a>
-                  ))}
-                </div>
-              </div>
             )}
           </div>
         ))}
