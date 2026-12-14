@@ -8,12 +8,16 @@ export const WEBHOOK_EVENTS = [
   { id: 'invoice.created', label: 'Invoice created' },
   { id: 'invoice.updated', label: 'Invoice updated' },
   { id: 'invoice.paid', label: 'Invoice marked paid' },
+  { id: 'invoice.status_changed', label: 'Invoice status changed' },
   { id: 'ticket.created', label: 'Job created' },
   { id: 'ticket.updated', label: 'Job updated' },
   { id: 'ticket.done', label: 'Job marked done' },
+  { id: 'ticket.status_changed', label: 'Job status changed' },
+  { id: 'quote.accepted', label: 'Quote accepted' },
   { id: 'client.created', label: 'Client created' },
   { id: 'payment.recorded', label: 'Payment recorded' },
   { id: 'portal.link', label: 'Portal link created' },
+  { id: 'portal.access', label: 'Client portal accessed' },
 ]
 
 export async function getWebhooks() {
@@ -77,30 +81,23 @@ export async function fireWebhook(event, payload = {}) {
       event,
       sentAt: new Date().toISOString(),
       source: 'sa-invoice-pro',
-      data: payload,
+      payload,
     })
-    await Promise.all(
-      targets.map(async (ep) => {
-        try {
-          const headers = {
-            'Content-Type': 'application/json',
-            'X-SAIP-Event': event,
-          }
-          if (ep.secret) headers['X-SAIP-Secret'] = ep.secret
-          const res = await fetch(ep.url, { method: 'POST', headers, body, mode: 'cors' })
-          if (res.ok) ok++
-          else fail++
-          await pushLog({ endpointId: ep.id, event, status: res.status, ok: res.ok, url: ep.url })
-        } catch (err) {
-          fail++
-          await pushLog({ endpointId: ep.id, event, ok: false, error: String(err?.message || err), url: ep.url })
-        }
-      }),
-    )
-    if (targets.length) await audit('webhook.fire', { event, ok, fail, targets: targets.length })
+    for (const ep of targets) {
+      try {
+        const headers = { 'Content-Type': 'application/json' }
+        if (ep.secret) headers['X-SA-Webhook-Secret'] = ep.secret
+        const res = await fetch(ep.url, { method: 'POST', headers, body, mode: 'cors' })
+        await pushLog({ endpointId: ep.id, event, status: res.status, ok: res.ok, url: ep.url })
+        if (res.ok) ok++
+        else fail++
+      } catch (err) {
+        await pushLog({ endpointId: ep.id, event, ok: false, error: String(err?.message || err), url: ep.url })
+        fail++
+      }
+    }
     return { ok, fail, targets: targets.length }
   } catch (e) {
-    console.warn('[webhook]', e)
-    return { ok: 0, fail: 0, targets: 0 }
+    return { ok: 0, fail: 0, error: String(e?.message || e) }
   }
 }
