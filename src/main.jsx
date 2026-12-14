@@ -1,8 +1,14 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import App from './App'
 import { AppProvider } from './context/AppContext'
+import App from './App'
+import { initFont } from './lib/fonts'
+import { loadSavedTheme } from './lib/themes'
+import { registerPwa } from './lib/registerPwa'
+import { loadSavedBusinessType } from './lib/businessTypes'
+import { applyWhiteLabel, loadWhiteLabel } from './lib/whiteLabel'
+import { applyUiLayoutOnBoot } from './lib/uiLayout'
 import { applyPendingPaystackReturn } from './lib/paystackApply'
 
 import './styles.css'
@@ -29,22 +35,46 @@ import './styles.white-label.css'
 import './styles.layout-traditional.css'
 import './styles.responsive-2027.css'
 
-// Deep-link: Paystack return may land before React mounts
+try {
+  loadSavedTheme?.()
+} catch {}
+try {
+  loadSavedBusinessType?.()
+} catch {}
+try {
+  initFont?.()
+} catch {}
+try {
+  const wl = loadWhiteLabel?.()
+  if (wl) applyWhiteLabel?.(wl)
+} catch {}
+try {
+  applyUiLayoutOnBoot?.()
+} catch {}
 try {
   applyPendingPaystackReturn?.()
 } catch (e) {
   console.warn('[boot] paystack return', e)
 }
+try {
+  registerPwa?.()
+} catch {}
 
-const root = document.getElementById('root')
-if (root) {
-  createRoot(root).render(
-    <React.StrictMode>
-      <BrowserRouter>
-        <AppProvider>
-          <App />
-        </AppProvider>
-      </BrowserRouter>
-    </React.StrictMode>,
-  )
-}
+try {
+  document.documentElement.style.visibility = 'visible'
+  if (document.body) {
+    document.body.style.visibility = 'visible'
+    document.body.style.opacity = '1'
+  }
+} catch {}
+
+const root = createRoot(document.getElementById('root'))
+root.render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <AppProvider>
+        <App />
+      </AppProvider>
+    </BrowserRouter>
+  </React.StrictMode>,
+)
