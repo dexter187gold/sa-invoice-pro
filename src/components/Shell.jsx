@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import VtNavLink from './VtNavLink'
+import { navigateWithTransition } from '../lib/viewTransitions'
 import { useApp } from '../context/AppContext'
 import CommandPalette from './CommandPalette'
 import QuickActions from './QuickActions'
@@ -146,22 +148,10 @@ export default function Shell({ children, sections: sectionsProp }) {
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       {gesturesOn ? (
         <GestureLayer
-          onOpenMenu={() => {
-            setPaletteOpen(true)
-            setCommandOpen(false)
-          }}
-          onCloseMenu={() => {
-            setPaletteOpen(false)
-            setCommandOpen(false)
-            setOpen(false)
-          }}
-          onOpenCommand={() => {
-            setCommandOpen(true)
-          }}
-          onCreate={(path) => {
-            setCommandOpen(false)
-            nav(path)
-          }}
+          onOpenMenu={() => { setPaletteOpen(true); setCommandOpen(false) }}
+          onCloseMenu={() => { setPaletteOpen(false); setCommandOpen(false); setOpen(false) }}
+          onOpenCommand={() => { setCommandOpen(true) }}
+          onCreate={(path) => { setCommandOpen(false); navigateWithTransition(nav, path) }}
         />
       ) : null}
       <AppAssistant />
@@ -171,21 +161,8 @@ export default function Shell({ children, sections: sectionsProp }) {
         <button
           type="button"
           className="brand-logo-trigger"
-          style={{
-            border: 0,
-            background: 'transparent',
-            padding: 0,
-            margin: 0,
-            display: 'inline-flex',
-            alignItems: 'center',
-            cursor: 'pointer',
-            flexShrink: 0,
-          }}
-          onClick={() => {
-            setOpen(false)
-            setCommandOpen(false)
-            nav('/')
-          }}
+          style={{ border: 0, background: 'transparent', padding: 0, margin: 0, display: 'inline-flex', alignItems: 'center', cursor: 'pointer', flexShrink: 0 }}
+          onClick={() => { setOpen(false); setCommandOpen(false); navigateWithTransition(nav, '/') }}
           aria-label="Go home"
           title="Home"
         >
@@ -196,14 +173,7 @@ export default function Shell({ children, sections: sectionsProp }) {
         </strong>
         <div className="mobile-top-tools" aria-label="Workspace controls">
           <ActiveSeatChip compact />
-          <button
-            type="button"
-            className={'live-leds mobile-sync-indicator phase-' + ledPhase}
-            onClick={runSync}
-            disabled={syncing}
-            aria-label={syncing ? 'Syncing now' : 'Sync'}
-            title={syncing ? 'Syncing…' : 'Sync now'}
-          >
+          <button type="button" className={'live-leds mobile-sync-indicator phase-' + ledPhase} onClick={runSync} disabled={syncing} aria-label={syncing ? 'Syncing now' : 'Sync'} title={syncing ? 'Syncing…' : 'Sync now'}>
             <span /><span /><span />
           </button>
         </div>
@@ -216,7 +186,7 @@ export default function Shell({ children, sections: sectionsProp }) {
       <div className={`shell ${useBottom ? 'shell-bottom' : ''}`}>
         <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Main navigation">
           <div className="brand">
-            <button type="button" className="brand-logo-trigger" onClick={() => { setOpen(false); nav('/') }} aria-label="Home">
+            <button type="button" className="brand-logo-trigger" onClick={() => { setOpen(false); navigateWithTransition(nav, '/') }} aria-label="Home">
               <AppLogo size={40} />
             </button>
             <div>
@@ -226,7 +196,7 @@ export default function Shell({ children, sections: sectionsProp }) {
           </div>
           <nav className="side-nav">
             {visibleRootNav.map((item) => (
-              <NavLink
+              <VtNavLink
                 key={item.to + item.label}
                 to={item.to}
                 end={item.end}
@@ -235,7 +205,7 @@ export default function Shell({ children, sections: sectionsProp }) {
               >
                 <span className="ico" aria-hidden>{item.icon}</span>
                 <span className="nav-label">{item.label}</span>
-              </NavLink>
+              </VtNavLink>
             ))}
           </nav>
           <div style={{ padding: '12px 14px', borderTop: '1px solid var(--border, #334155)' }}>
