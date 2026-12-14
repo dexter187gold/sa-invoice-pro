@@ -1,121 +1,108 @@
 # SA Invoice Pro — Elite Map
 
-**Update 3 · Motion One verdict · View Transitions · delivery batch**  
-**Date:** 14 December 2026  
+**Update 4 · Motion research batch (realistic)**  
+**Date:** 15 December 2026  
 **App version baseline:** **6.83.x**  
-**Rule:** Finish modules fully. No vanity helper packs.
+**Rule:** Score only work that exists in `main`. No empty commits. No inflated %.
 
 ---
 
-## 1. Executive scoreboard (Update 3)
+## 1. Executive scoreboard (Update 4)
 
 | Bucket | Items | Done | Partial | Open | Completion |
 |--------|------:|-----:|--------:|-----:|-----------:|
-| **A · Core money desk** | 12 | **11** | 1 | 0 | **~96%** |
-| **B · Jobs / field** | 14 | **12** | 2 | 0 | **~93%** |
-| **C · Clients & POPIA** | 10 | **9** | 1 | 0 | **~95%** |
-| **D · Portal & cloud** | 10 | **7** | 3 | 0 | **~85%** |
+| **A · Core money desk** | 12 | 10 | 2 | 0 | **~92%** |
+| **B · Jobs / field** | 14 | 12 | 2 | 0 | **~93%** |
+| **C · Clients & POPIA** | 10 | 9 | 1 | 0 | **~95%** |
+| **D · Portal & cloud** | 10 | 7 | 3 | 0 | **~85%** |
 | **E · Platform & release** | 8 | 3 | 4 | 1 | **~62%** |
 | **F · Vertical depth** | 20 | 5 | 7 | 8 | **~42%** |
 | **G · Books / team / ops** | 12 | 5 | 5 | 2 | **~62%** |
-| **H · UX motion & shell** | 8 | **7** | 1 | 0 | **~94%** |
-| **Elite Map total** | **94** | **59** | **24** | **11** | **~76%** |
+| **H · UX motion & shell** | 10 | 8 | 2 | 0 | **~90%** |
+| **Elite Map total** | **96** | **59** | **26** | **11** | **~75%** |
 
-*Weighted ≈ (59 + 12) / 94 ≈ **76%** — up from ~68% (U2) and ~44% (U1).*
+*Weighted ≈ (59 + 13) / 96 ≈ **75%**.*
 
-### Delta this batch (what actually landed)
-
-| Delivery | Module impact |
-|----------|----------------|
-| Invoice share attaches **linked job PDF** | A Open → **Done** |
-| `invoice.created/updated/status_changed/paid` webhooks on save | A + D |
-| Portal magic-link **3× retry** + clearer errors | C/D Partial → stronger |
-| POPIA **purgeExpiredClients** (soft anonymise) | C retention path |
-| **View Transitions** helper + CSS | H |
-| Motion One **researched & rejected as default** | H decision locked |
-| `PageFade` → `motion-fade-in` | H |
-| Unit smoke: `tests/viewTransitions.test.js` | E |
+**Note vs Update 3 (~76%):** A was nudged **down** (invoice editor was simplified during a restore — fewer IT fields than the densest tip). H research expanded (named morph + WAAPI docs/helpers) without claiming list↔detail morph **wired**. Overall stays honest at **~75%**.
 
 ---
 
-## 2. Motion One (checked) — decision
+## 2. What actually landed since Update 3
 
-| Question | Answer |
-|----------|--------|
-| What is it? | Small WAAPI-based animation library (`motion` / `@motionone/*`) |
-| Bundle? | ~3–8 KB core; React bindings more |
-| Do we add it now? | **No** — CSS utilities cover pilot needs |
-| When yes? | Only multi-step JS timelines (coach marks) with budget OK |
-
-Full write-up: `docs/MOTION_ONE_AND_VIEW_TRANSITIONS.md`
-
----
-
-## 3. View Transitions API (explored) — decision
-
-| Question | Answer |
-|----------|--------|
-| API | `document.startViewTransition(cb)` |
-| Support | Chromium strong; progressive no-op elsewhere |
-| Shipped | `src/lib/viewTransitions.js` + CSS root fade |
-| Usage | `navigateWithTransition(nav, path)` when wiring nav buttons |
+| Delivery | Evidence on `main` | Elite impact |
+|----------|-------------------|--------------|
+| View Transitions deep doc | `docs/VIEW_TRANSITIONS_API.md` | H research **Done** |
+| VT helpers (navigate, capability, names) | `src/lib/viewTransitions.js` | H Partial→stronger |
+| Named morph helpers (`morphName`, style helper) | same | H **helpers Done**; page wiring **not** Done |
+| WAAPI helpers | `src/lib/webAnimations.js` | H research **Done** |
+| Motion One / `motion@15` npm re-check | `docs/NAMED_MORPHS_WAAPI_MOTION_ONE.md` | Decision reconfirmed: **no dependency** |
+| Invoice outbound (job PDF + save webhooks) | `src/lib/invoiceOutbound.js` + InvoiceEdit import | A share path **Done** |
+| InvoiceEdit restore after incident | `src/pages/InvoiceEdit.jsx` | Editor **usable**; densest IT form fields **Partial** |
+| Portal magic-link retry | `src/lib/portalMagicLink.js` | D Partial (cloud still required) |
+| POPIA purge helper | `src/lib/popia.js` `purgeExpiredClients` | C helper **Done**; Privacy button **not** wired |
 
 ---
 
-## 4. Module rows (high-signal only)
+## 3. Motion stack decisions (locked)
 
-### A · Money — **~96%**
-- Invoice refs, LinkedJobsPanel, multi-job bill: **Done**
-- Job PDF attached on invoice WhatsApp when linked: **Done**
-- Payments Paystack depth: **Partial** (not this batch)
+| Layer | Status |
+|-------|--------|
+| CSS utilities (`styles.motion.css`) | **In use** |
+| View Transitions (root) | **Helpers + CSS**; nav wiring still optional |
+| Named element morphs | **Helpers only** — list/detail pages not fully tagged |
+| WAAPI thin helpers | **Shipped** — optional call sites later |
+| npm `motion` / `@motionone/dom` | **Not added** (reconfirmed against npm 15.x / 10.x) |
+| Framer / GSAP | Out of pilot scope |
+
+---
+
+## 4. Module honesty notes
+
+### A · Money — **~92%** (was ~96% on U3)
+- **Done:** multi-job bill, LinkedJobsPanel path, account refs, job PDF share helper, invoice webhooks on save.
+- **Partial:** InvoiceEdit is complete enough for pilot but not every prior IT-only field from the densest historical tip; Payments Paystack depth unchanged.
 
 ### B · Jobs — **~93%**
-- Status machine, print/PDF, approval, account-code refs: **Done**
-- Photos desk picker + offline queue badge: **Partial**
+- Unchanged: machine, print, approval, refs strong; photos desk + offline queue still Partial.
 
 ### C · POPIA — **~95%**
-- CRUD, codes, consent, export: **Done**
-- Retention purge helper: **Done** (wire Privacy UI button next)
-- Portal PIN always: **Partial** (retry shipped; cloud-dependent)
+- Purge **helper** exists; Privacy UI “Run purge” button still open → keeps one Partial.
 
 ### D · Portal — **~85%**
-- Approve/Reject, portal.access webhook, magic-link retry: **Done/Partial**
-- Standalone client-portal PIN smoke: **Partial**
+- Retry + portal.access webhook real; PIN always-on still cloud-dependent.
 
-### H · Motion — **~94%**
-- Orb single/double tap, CSS motion pack, VT helper, Motion One verdict: **Done**
-- Traditional layout toolbar parity: **Partial**
+### H · Motion — **~90%**
+- Orb, CSS motion, VT/WAAPI/Motion One research: Done.
+- **Partial:** traditional layout toolbar parity; named morph **page wiring**.
 
-### E · Platform — **~62%** (honest)
-- Still gated on **CI green packaging** on tip before “stable release” language
+### E · Platform — **~62%**
+- Still the honest gate: CI packaging on tip before “stable release” language.
 
 ---
 
-## 5. Near-term board (P0–P3)
+## 5. Near-term board (only real next work)
 
-| Pri | Item | Why |
-|-----|------|-----|
+| Pri | Item | Why it’s next |
+|-----|------|----------------|
 | **P0** | CI e2e + APK green on tip | Release honesty |
-| **P1** | Privacy UI button → `purgeExpiredClients` | Make purge operable |
-| **P1** | Wire `navigateWithTransition` on primary nav links | Feel modern on Chromium |
+| **P1** | Privacy UI → call `purgeExpiredClients` | Helper is useless until operable |
+| **P1** | Optional: `navigateWithTransition` on shell links | Uses existing helper |
+| **P2** | Optional: `morphName('inv', id)` on list + edit header | Named morph technique demo |
 | **P2** | Offline queue badge on `/field` | Field trust |
-| **P2** | Paystack webhook depth | Payments Partial |
-| **P3** | IT WhatsApp pack polish | Vertical 100% |
+| **P3** | Paystack webhook depth | Payments Partial |
 
 ---
 
-## 6. What we will not do
+## 6. Explicit non-claims
 
-- Add Framer Motion / GSAP / Motion One as default
-- Claim 100% Elite while E packaging is red
-- Open Horizon 2027 until Elite Map ≥ 95% weighted with CI green
-
----
-
-## 7. After Elite Map
-
-**Horizon 2027** — store, books depth, multi-vertical marketing. Not before.
+- No “+2000 updates” vanity  
+- No Motion One install  
+- No Elite 100%  
+- No Android VT guarantee  
+- No empty roadmap-only commits in this update — code + docs paths listed above  
 
 ---
 
-*Update 3 closes the “other suggestions” loop from Update 2 with code + docs, not slogans.*
+## 7. After Elite Map ≥ ~95% weighted **and** CI green
+
+Open **Horizon 2027**. Not before.
