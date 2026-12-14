@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from 'react'
+import React, { useEffect, useId, useMemo, useState, useRef } from 'react'
 
 export function StatusBadge({ status, map }) {
   const s = String(status || '').toLowerCase()
@@ -134,11 +134,7 @@ export function Skeleton({ rows = 3, height = 14 }) {
 export function SortableTh({ id, label, sort, onSort, align }) {
   const active = sort?.key === id
   return (
-    <th
-      className={align === 'right' ? 'num' : ''}
-      style={{ cursor: 'pointer' }}
-      onClick={() => onSort?.(id)}
-    >
+    <th className={align === 'right' ? 'num' : ''} style={{ cursor: 'pointer' }} onClick={() => onSort?.(id)}>
       {label}{active ? (sort.dir === 'asc' ? ' ↑' : ' ↓') : ''}
     </th>
   )
@@ -175,9 +171,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', 
         <p className="muted">{message}</p>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-outline" onClick={onCancel}>Cancel</button>
-          <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm}>
-            {confirmLabel}
-          </button>
+          <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
     </div>
@@ -188,14 +182,7 @@ export function Segmented({ options, value, onChange }) {
   return (
     <div className="segmented">
       {(options || []).map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          className={value === o.id ? 'active' : ''}
-          onClick={() => onChange?.(o.id)}
-        >
-          {o.label}
-        </button>
+        <button key={o.id} type="button" className={value === o.id ? 'active' : ''} onClick={() => onChange?.(o.id)}>{o.label}</button>
       ))}
     </div>
   )
@@ -268,9 +255,7 @@ export class ErrorBoundary extends React.Component {
         <div className="card" style={{ margin: 24 }}>
           <h2>Something went wrong</h2>
           <p className="muted">{String(this.state.error?.message || this.state.error)}</p>
-          <button type="button" className="btn btn-primary" onClick={() => this.setState({ error: null })}>
-            Try again
-          </button>
+          <button type="button" className="btn btn-primary" onClick={() => this.setState({ error: null })}>Try again</button>
         </div>
       )
     }
@@ -278,7 +263,102 @@ export class ErrorBoundary extends React.Component {
   }
 }
 
-export function DataTableWrap({ children, sticky, className = '' }) {
+export function ActionMenu({ label = 'Actions', items = [], align = 'right' }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const onDoc = (e) => { if (!rootRef.current?.contains(e.target)) setOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  const visible = (items || []).filter(Boolean)
+  if (!visible.length) return null
+  return (
+    <div className="sa-action-menu" ref={rootRef} data-align={align} style={{ position: 'relative', display: 'inline-block' }}>
+      <button type="button" className="btn btn-outline btn-sm" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        {label}
+      </button>
+      {open ? (
+        <div className="card" style={{ position: 'absolute', zIndex: 40, right: align === 'right' ? 0 : 'auto', left: align === 'left' ? 0 : 'auto', minWidth: 160, padding: 6 }}>
+          {visible.map((it) => (
+            <button
+              key={it.id || it.label}
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ display: 'block', width: '100%', textAlign: 'left', color: it.danger ? 'var(--danger, #b91c1c)' : undefined }}
+              disabled={it.disabled}
+              onClick={() => { setOpen(false); try { it.onClick?.() } catch (e) { console.error(e) } }}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function EditableCell({ value, onSave, placeholder = '', type = 'text', disabled = false }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(value ?? '')
+  const inputRef = useRef(null)
+  useEffect(() => { setDraft(value ?? '') }, [value])
+  useEffect(() => {
+    if (editing && inputRef.current) {
+      inputRef.current.focus()
+      inputRef.current.select?.()
+    }
+  }, [editing])
+  if (disabled) return <span className="editable-cell muted">{value || placeholder || '—'}</span>
+  if (!editing) {
+    return (
+      <button type="button" className="editable-cell" onClick={() => setEditing(true)} title="Click to edit">
+        {value || <span className="muted">{placeholder || '—'}</span>}
+      </button>
+    )
+  }
+  const commit = async () => {
+    setEditing(false)
+    const next = type === 'number' ? Number(draft) : String(draft ?? '')
+    if (String(next) === String(value ?? '')) return
+    try { await onSave?.(next) } catch (e) { console.error(e); setDraft(value ?? '') }
+  }
+  return (
+    <input
+      ref={inputRef}
+      className="input editable-cell-input"
+      type={type}
+      value={draft ?? ''}
+      placeholder={placeholder}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commit() }
+        if (e.key === 'Escape') { setDraft(value ?? ''); setEditing(false) }
+      }}
+    />
+  )
+}
+
+export function SelectCell({ value, options = [], onChange, disabled }) {
+  return (
+    <select className="input select-cell" value={value ?? ''} disabled={disabled} onChange={(e) => onChange?.(e.target.value)}>
+      {options.map((o) => {
+        const id = typeof o === 'object' ? o.id : o
+        const label = typeof o === 'object' ? o.label : o
+        return <option key={id} value={id}>{label}</option>
+      })}
+    </select>
+  )
+}
+
+export function DataTable({ children, sticky = true, className = '' }) {
   return (
     <div className={`data-table-wrap ${sticky ? 'sticky-head' : ''} ${className}`}>
       <table className="table data-table">{children}</table>
