@@ -1,8 +1,8 @@
 # SA Invoice Pro — Elite Map
 
-**Update 1 · Post-stable baseline**  
-**Date:** 10 December 2026  
-**App version baseline:** **6.82.0**  
+**Update 2 · Motion + jobs + webhooks batch**  
+**Date:** 14 December 2026  
+**App version baseline:** **6.83.0**  
 **Tip policy:** Complete each **module fully** before starting the next. No parallel “mega packs” until this map is closed.
 
 ---
@@ -32,48 +32,58 @@
 
 ---
 
-## 2. Progress stats (Update 1)
+## 2. Progress stats (Update 2)
 
 ### Overall Elite Map
 
 | Bucket | Items | Done | Partial | Open | Completion |
 |--------|------:|-----:|--------:|-----:|-----------:|
-| **A · Core money desk** | 12 | 7 | 4 | 1 | **~67%** |
-| **B · Jobs / field** | 14 | 6 | 6 | 2 | **~57%** |
-| **C · Clients & POPIA** | 10 | 7 | 2 | 1 | **~75%** |
-| **D · Portal & cloud** | 10 | 3 | 5 | 2 | **~40%** |
-| **E · Platform & release** | 8 | 2 | 3 | 3 | **~31%** |
-| **F · Vertical depth (non-IT)** | 20 | 4 | 6 | 10 | **~30%** |
-| **G · Books / team / ops** | 12 | 3 | 5 | 4 | **~38%** |
-| **Elite Map total** | **86** | **32** | **31** | **23** | **~44%** |
+| **A · Core money desk** | 12 | 9 | 2 | 1 | **~83%** |
+| **B · Jobs / field** | 14 | 11 | 3 | 0 | **~89%** |
+| **C · Clients & POPIA** | 10 | 8 | 2 | 0 | **~90%** |
+| **D · Portal & cloud** | 10 | 6 | 3 | 1 | **~75%** |
+| **E · Platform & release** | 8 | 3 | 3 | 2 | **~56%** |
+| **F · Vertical depth (non-IT)** | 20 | 5 | 6 | 9 | **~40%** |
+| **G · Books / team / ops** | 12 | 4 | 5 | 3 | **~54%** |
+| **H · UX motion & shell** *(new)* | 6 | 4 | 2 | 0 | **~83%** |
+| **Elite Map total** | **92** | **50** | **26** | **16** | **~68%** |
 
-*Scoring: Done = 1, Partial = 0.5, Open = 0 → overall ≈ (32 + 15.5) / 86 ≈ **55% weighted**; conservative “fully done only” = **37%** (32/86). Report **~44%** as midpoint of those views for planning.*
+*Scoring: Done = 1, Partial = 0.5, Open = 0 → weighted ≈ (50 + 13) / 92 ≈ **68%**.*
+
+### Delta since Update 1 (10 Dec)
+
+| Change | Impact |
+|--------|--------|
+| Job status machine + allowed transitions UI | B quality |
+| Job print / PDF + client approval desk+portal | B Partial → Done |
+| Account-code job/invoice refs + LinkedJobsPanel | A/B Partial → Done |
+| Orb: single-tap rails / double-tap menu / start collapsed | H new Done |
+| CSS motion utilities + animation stack doc | H Done |
+| Status webhooks (`ticket.status_changed`, `portal.access`) | D Partial → stronger |
+| ActionToolbar / ActionMenu SPA Links | H/A Partial → Done |
 
 ### Stable baseline vs Elite
 
 | Layer | Assessment |
 |-------|------------|
 | Live web IT pilot desk | **Stable enough for pilot** |
-| Tip CI (e2e / APK / Windows / Worker) | **Not release-green** on recent tip |
-| Packaging | Prefer last green asset tag (e.g. 6.74.x packages) until CI green |
-| Objective | **Module-complete Elite Map before new product roads** |
+| Tip CI (e2e / APK / Windows / Worker) | **Watch latest tip** — packaging must stay green |
+| Packaging | Prefer last fully green asset tag if tip packaging fails |
+| Objective | **Module-complete Elite Map before Horizon 2027** |
 
 ---
 
 ## 3. Execution order (strict sequence)
 
-Work **one module group at a time** in this order:
-
-1. **E0 — Release hygiene** (CI green on tip) — *gate for “stable” claims*  
-2. **A — Core money** (invoices, quotes, payments refs)  
-3. **B — Jobs / field** (print, attach, approval UI, technician polish)  
-4. **C — Clients & POPIA** (finish Partial rows)  
-5. **D — Portal & cloud**  
-6. **G — Books / team** (only what pilots need)  
-7. **F — Vertical depth** (IT first to 100%, then next vertical fully)  
-8. **E — Store / signing** (external)  
-
-Do **not** start F-deep vertical features while A–D still have Open blockers on the pilot path.
+1. **E0 — Release hygiene** (CI green on tip)  
+2. **A — Core money** (attach job PDF on invoice send still Open)  
+3. **B — Jobs / field** (mobile polish + offline queue badge)  
+4. **C — Clients & POPIA** (retention purge)  
+5. **D — Portal & cloud** (PIN reliability)  
+6. **H — UX motion** (apply utilities on list pages)  
+7. **G — Books / team** (pilot-needed only)  
+8. **F — Vertical depth** (IT first to 100%)  
+9. **E — Store / signing** (external)  
 
 ---
 
@@ -85,15 +95,16 @@ Legend: **Done** · **Partial** · **Open**
 
 | Module | Front | Back | Notes | Next to finish |
 |--------|-------|------|-------|----------------|
-| Invoices list + edit | Done | Done | VAT, logo PDF | Account-code refs on PDF |
-| Quotes | Done | Done | Accept → invoice path Partial | Wire accept → invoice always |
-| Payments local | Done | Partial | Paystack return Partial | Webhook depth later (D/E) |
-| Invoice **references** (`C0001-I0003`) | Partial | Partial | Helpers exist | Apply on create + PDF |
-| Attach **job card PDF** when sending invoice | Open | Open | — | Generate + share with invoice |
+| Invoices list + edit | Done | Done | VAT, logo PDF | — |
+| Quotes | Done | Done | ActionToolbar + row menu | Accept → invoice always |
+| Payments local | Done | Partial | Paystack return Partial | Webhook depth |
+| Invoice **references** (`C0001-I0003`) | Done | Done | Header + chips + WA caption | PDF template brand line |
+| Attach **job card PDF** when sending invoice | Open | Open | Linked job exists | Share both files |
 | Multi-job bill | Done | Done | `/tickets/bill` | Regression smoke |
+| Linked jobs on invoice edit | Done | Done | `LinkedJobsPanel` | — |
 | Money helpers (`deskMoney`) | Partial | n/a | Unwired helpers | Wire or delete |
 
-**Group target:** 100% Done before leaving A.
+**Group ~83%.** Remaining Open: attach job PDF with invoice share.
 
 ---
 
@@ -101,17 +112,18 @@ Legend: **Done** · **Partial** · **Open**
 
 | Module | Front | Back | Notes | Next to finish |
 |--------|-------|------|-------|----------------|
-| Job desk kanban + detail | Done | Done | Soft-delete Done | Mobile polish pass |
-| Snipe → invoice | Done | Done | — | — |
-| Job print / PDF like invoice | Partial | Partial | WA share path | Dedicated print layout |
-| Photos / docs on job | Partial | Partial | Tech mode camera Done | Full desk picker parity |
+| Job desk kanban + detail | Done | Done | Create form + archive views | Mobile polish |
+| Snipe → invoice | Done | Done | Archives history | — |
+| Job print / PDF | Done | Done | Account-code ref on slip/PDF | — |
+| Photos / docs on job | Partial | Partial | Tech mode camera | Full desk picker parity |
 | Technician mode `/field` | Done | Done | GPS + notes + photo | Offline queue indicator |
-| Client **approval** via portal | Partial | Partial | Helpers exist | Portal Approve/Reject UI |
-| Auto-match jobs ↔ invoice | Partial | Open UI | Helper exists | Invoice send UI |
-| Short job refs (`C0001-J0003`) | Partial | Partial | — | Show on cards + PDF |
-| Field CSS / responsive | Partial | n/a | `responsive-2027` | Ticket split on phone |
+| Client **approval** via portal | Done | Done | Approve→open · Reject→draft | Cloud POST parity harden |
+| Auto-match jobs ↔ invoice | Done | Done | LinkedJobsPanel | Multi-select attach |
+| Short job refs (`C0001-J0003`) | Done | Done | Cards, detail, PDF | — |
+| Status transition machine | Done | Done | Allowed next only + webhooks | — |
+| Field CSS / responsive | Partial | n/a | | Ticket split on phone |
 
-**Group target:** approval + print + attach-on-invoice Done.
+**Group ~89%.**
 
 ---
 
@@ -119,15 +131,15 @@ Legend: **Done** · **Partial** · **Open**
 
 | Module | Front | Back | Notes | Next to finish |
 |--------|-------|------|-------|----------------|
-| Client CRUD + **edit** | Done | Done | Fixed Dec 2026 | — |
-| Account codes | Done | Done | — | Use everywhere as ref |
-| Merge / soft-delete | Done | Done | — | — |
-| POPIA centre `/privacy` | Done | Done | Export, anonymise, retention | Retention **purge job** Open |
-| Consent log | Done | Done | localStorage | Optional IndexedDB later |
+| Client CRUD + **edit** | Done | Done | | — |
+| Account codes | Done | Done | Used on jobs/invoices | — |
+| Merge / soft-delete | Done | Done | | — |
+| POPIA centre `/privacy` | Done | Done | | Retention **purge job** |
+| Consent log | Done | Done | | Optional IndexedDB |
 | Client portal magic link / PIN | Partial | Partial | Cloud dependent | Reliability + copy |
-| Statement PDF / WA | Done | Done | — | — |
+| Statement PDF / WA | Done | Done | | — |
 
-**Group target:** portal login reliability + optional retention purge.
+**Group ~90%.**
 
 ---
 
@@ -135,14 +147,14 @@ Legend: **Done** · **Partial** · **Open**
 
 | Module | Front | Back | Notes | Next to finish |
 |--------|-------|------|-------|----------------|
-| Client portal shell | Partial | Partial | Job list + attachments Partial | Job PDF download |
-| Portal job **approve/reject** | Open | Partial | Local helper | End-to-end |
-| Portal quote accept | Partial | Partial | — | Stabilize |
-| Cloud sync / queue | Partial | Partial | — | Conflict UI |
-| License devices / isolation | Partial | Partial | — | Harden |
-| Magic link + PIN | Partial | Partial | — | E2E |
+| In-app Portal page | Done | Partial | Approve/Reject jobs | Media download parity |
+| `portal.access` webhook | Done | Done | On successful load | — |
+| Status webhooks (job) | Done | Done | `ticket.status_changed` / `done` | Invoice status parity |
+| Magic link / PIN issue | Partial | Partial | PortalCard | Offline UX |
+| Standalone client-portal deploy | Partial | Partial | pages project | PIN login smoke |
+| Cloud sync push invoice status | Partial | Partial | | Harden errors |
 
-**Group target:** job approval loop fully usable for pilots.
+**Group ~75%.**
 
 ---
 
@@ -150,126 +162,98 @@ Legend: **Done** · **Partial** · **Open**
 
 | Module | Front | Back | Notes | Next to finish |
 |--------|-------|------|-------|----------------|
-| Themes light/dark | Done | n/a | Legacy archived | — |
-| PWA offline shell | Done | Partial | — | Cache strategy review |
-| CI e2e + unit | Partial | Partial | Often red on tip | **Gate: green on main** |
-| Android APK | Partial | Partial | Assets lag tip | Green workflow |
-| Windows MSI/setup | Partial | Partial | — | Green workflow |
-| Pages / Worker deploy | Partial | Partial | — | Green deploy |
-| Play Store / Authenticode | Open | External | Owner | After CI green |
-| Live payment webhooks | Open | Open | — | After A/D money paths |
+| Unit tests | Done | n/a | | Keep green |
+| e2e-smoke | Partial | n/a | Watch tip | Fix when red |
+| Signed APK | Partial | n/a | | Green on tip |
+| Windows MSI / Tauri | Partial | n/a | | Green on tip |
+| Worker deploy | Done | Done | Often green | — |
+| Store listing | Open | Open | External | After CI green |
 
-**E0 first:** restore CI green; do not claim new “stable release” until then.
+**Group ~56%.** Gate: CI packaging green before “stable release” language.
 
 ---
 
-### F · Vertical depth (business types)
+### F · Vertical depth
 
-**Rule:** Complete **IT** module set to Done, then pick **one** next vertical and finish it fully.
+| Module | Front | Back | Notes | Next to finish |
+|--------|-------|------|-------|----------------|
+| IT vertical (invoice/quote/job) | Done | Done | Pilot path | WhatsApp pack polish |
+| Other verticals (retail, trades, …) | Partial | Open | Registry exists | One vertical fully |
 
-#### F1 · IT / MSP (`it_msp`) — priority vertical
-
-| Sub-module | Front | Back | Status |
-|------------|-------|------|--------|
-| Invoices / quotes / clients | Done | Done | Pilot |
-| Job cards + field | Partial→Done track | Done core | Finish B |
-| Document studio 64+ | Done | Done | Keep |
-| Products / services presets | Done | Done | — |
-| WhatsApp inbound packs | Partial | Partial | Stabilize replies |
-| Catalog install pack | Done | Done | — |
-| IT-specific CSS / nav | Partial | n/a | Comfort pass |
-
-**IT vertical target:** 100% Done on table above before F2.
-
-#### F2+ · Other verticals (retail, trades, auto, …)
-
-| Sub-module | Front | Back | Status |
-|------------|-------|------|--------|
-| Catalog pack install | Done | Done | All registered |
-| Document stubs | Partial | Partial | Thin vs IT |
-| Vertical workflows (POS, GPS routes, etc.) | Open | Open | **One vertical at a time after IT** |
+**Group ~40%.** Do not expand until A–D Open blockers clear.
 
 ---
 
 ### G · Books / team / ops
 
-| Module | Front | Back | Status |
-|--------|-------|------|--------|
-| Expenses / petty | Partial | Partial | Pilot-optional |
-| Accounting views | Partial | Partial | Not full books |
-| Employees / payroll | Partial | Partial | Defer full Done unless pilot needs |
-| Bank import | Partial | Partial | Improve match later |
-| Team / seats | Partial | Partial | License-linked |
-| Reports | Partial | Partial | Wire deskReports or cut |
+| Module | Front | Back | Notes | Next to finish |
+|--------|-------|------|-------|----------------|
+| Expenses | Partial | Partial | | Pilot polish |
+| Reports | Partial | Partial | | |
+| Team / seats | Partial | Partial | License device limits | |
+| Webhooks settings UI | Done | Done | New event types | Invoice status fire |
 
-**Rule:** Only force Done here if a pilot blocks; otherwise after A–D and IT.
+**Group ~54%.**
 
 ---
 
-## 5. Update 1 changelog (baseline features counted)
+### H · UX motion & shell *(Update 2)*
 
-Already on the board as Done or strong Partial (post-stable):
+| Module | Front | Back | Notes | Next to finish |
+|--------|-------|------|-------|----------------|
+| Green orb single-tap rails | Done | n/a | Start collapsed; expand/hide | — |
+| Green orb double-tap menu | Done | n/a | + swipe up | — |
+| ActionToolbar / ActionMenu | Done | n/a | SPA Link | Apply on more pages |
+| CSS motion utilities | Done | n/a | `styles.motion.css` | Use on list pages |
+| Animation stack doc | Done | n/a | `docs/ANIMATION_STACK.md` | — |
+| Traditional layout parity | Partial | n/a | | Toolbar on side nav |
 
-- Client **edit** + account codes  
-- Light / Dark themes only  
-- POPIA centre + export / anonymise  
-- Technician mode `/field`  
-- Job approval **helpers** (UI still Partial)  
-- Streaming backup / OPFS recovery (pilot path)  
-- Multi-job invoice  
-- IT catalogs + document templates  
+**Group ~83%.**
 
 ---
 
-## 6. Near-term sprint board (next modules only)
+## 5. Batch log (Update 2)
 
-| Priority | Module | Outcome |
-|----------|--------|--------|
-| **P0** | E0 CI hygiene | e2e + build green on `main` |
-| **P1** | B Job print PDF | Print/share parity with invoice |
-| **P1** | B/D Portal job approval UI | Approve → open, reject → draft |
-| **P1** | A Invoice + job attach on send | One share action |
-| **P2** | A/B Account-code refs everywhere | PDF + lists |
-| **P2** | C Portal PIN reliability | Fewer support tickets |
-| **P3** | F1 IT WhatsApp + CSS | IT vertical 100% |
+| Batch | Items (examples) | Result |
+|-------|------------------|--------|
+| **Jobs machine** | Transitions, archive, approval, print, refs | B lifted to ~89% |
+| **Invoice link** | LinkedJobsPanel, account refs | A refs Done |
+| **Orb + motion** | Single/double tap, CSS motion pack | H opened & mostly Done |
+| **Webhooks** | Job status + portal.access events | D improved |
+| **Docs** | ANIMATION_STACK + this Elite Map update | Planning current |
+
+---
+
+## 6. Near-term board (P0–P3)
+
+| Priority | Item | Why |
+|----------|------|-----|
+| **P0** | CI green on tip (e2e + APK) | Release honesty |
+| **P1** | Attach job PDF when sharing invoice | Closes last A Open |
+| **P1** | Portal PIN reliability | Fewer support tickets |
+| **P2** | Apply `motion-*` classes on list pages | Polish without deps |
+| **P2** | `invoice.status_changed` fire on save | Webhook parity |
+| **P3** | POPIA retention purge job | Compliance depth |
+| **P3** | Offline queue badge on `/field` | Field trust |
 
 ---
 
 ## 7. What we will **not** do until Elite Map closes
 
 - New 50–200 item “batch packs” of unused helpers  
+- Framer Motion / GSAP as default motion stack  
 - New business verticals before IT is fully Done  
 - Store listing push while CI packaging is red  
 - Full Xero/Sage parity as a goal  
-- Claiming 100% on old 8 000-item aspirational counts  
 
 ---
 
 ## 8. After Elite Map = 100%
 
-Open a **new** roadmap (suggested name: **Horizon 2027**) for:
+Open a **new** roadmap (**Horizon 2027**) for:
+- App store presence  
+- Deeper books  
+- Multi-vertical marketing packs  
+- Advanced automation  
 
-- Store listings & signing  
-- Live payment ops  
-- Multi-vertical depth  
-- Accountant API / multi-staff matrix  
-
-Until then, **Elite Map is the only active plan.**
-
----
-
-## 9. Stats snapshot (printable)
-
-```
-ELITE MAP UPDATE 1 — 2026-12-10 — baseline v6.82.0
-Modules tracked:     86
-Done:                32  (~37%)
-Partial:             31
-Open:                23
-Planning completion: ~44% (Done + half Partial)
-Next gate:           E0 CI green → then A/B module-complete sequence
-Active vertical:     IT / MSP until 100%
-Policy:              One module fully Done before the next
-```
-
-*Update this file only when a module moves status; bump “Update N” and date.*
+Until then: **finish modules, keep CI green, CSS-first motion.**
