@@ -6,6 +6,7 @@ import { STORES } from '../lib/db'
 import { formatMoney, invoiceTotals } from '../lib/money'
 import { buildProfessionalPdf, downloadProfessionalPdf, openProfessionalPdf, TEMPLATE_PRESETS } from '../lib/pdfTemplate'
 import { fireInvoiceSaveWebhooks, shareInvoiceWithOptionalJob } from '../lib/invoiceOutbound'
+import { morphName, viewTransitionNameStyle, navigateWithTransition } from '../lib/viewTransitions'
 import LinkedJobsPanel from '../components/LinkedJobsPanel'
 import { invoiceReference, jobReference } from '../lib/jobCardApproval'
 import { loadInvoiceLayout, DEFAULT_LAYOUT } from '../lib/invoiceLayout'
@@ -141,7 +142,7 @@ export default function InvoiceEdit() {
       }
     }
     toast('Invoice saved', 'success')
-    nav('/invoices')
+    navigateWithTransition(nav, '/invoices')
   }
 
   const doPdf = async (open) => {
@@ -195,10 +196,12 @@ export default function InvoiceEdit() {
     }
   }
 
+  const morphStyle = existing?.id ? viewTransitionNameStyle(morphName('inv', existing.id)) : undefined
+
   return (
     <div className="inv-page motion-fade-in" style={{ fontSize: layout.formFontSize || 14 }}>
       <div className="page-header">
-        <div>
+        <div style={morphStyle}>
           <h1>{isNew ? 'New invoice' : invNumber}</h1>
           <p className="muted" style={{ margin: '4px 0 0', fontFamily: 'ui-monospace, monospace', fontSize: 13 }}>
             {invoiceReference({ number: invNumber, id: existing?.id }, client)}
@@ -206,7 +209,7 @@ export default function InvoiceEdit() {
           <p className="subtitle">{company?.name || 'SA Invoice Pro'} · ZAR · VAT {vatEnabled ? `${(Number(vatRate) * 100).toFixed(0)}%` : 'off'}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-outline" onClick={() => nav('/invoices')}>Back</button>
+          <button type="button" className="btn btn-outline" onClick={() => navigateWithTransition(nav, '/invoices')}>Back</button>
           <button type="button" className="btn btn-secondary" onClick={() => doPdf(true)}>Preview PDF</button>
           <button type="button" className="btn btn-secondary" onClick={() => doPdf(false)}>Download</button>
           <button type="button" className="btn btn-outline" onClick={shareWhatsApp}>Send PDF + WhatsApp</button>
