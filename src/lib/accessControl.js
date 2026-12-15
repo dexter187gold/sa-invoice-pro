@@ -6,7 +6,17 @@ const BASIC_PATHS = new Set([
   '/products', '/payments', '/license', '/support', '/about', '/settings', '/content-studio',
 ])
 
-const TRIAL_PATHS = new Set(['/clients', '/invoices', '/quotes'])
+/** Paths always reachable (support, privacy, activate, contribute). */
+const ALWAYS_OPEN = new Set(['/license', '/settings', '/privacy', '/support', '/about', '/login', '/setup'])
+
+/** Full commercial trial unlocks the multi-shop desk feature surface. */
+const FULL_TRIAL_PATHS = new Set([
+  ...BASIC_PATHS,
+  '/inbox', '/wa-chase', '/documents', '/portal',
+  '/expenses', '/petty-cash', '/accounting', '/reports', '/employees',
+  '/payroll', '/recurring', '/bank', '/excel', '/sync', '/team',
+  '/wa-templates', '/sms', '/branches', '/webhooks', '/portal-admin',
+])
 
 const PLAN_FEATURES = {
   solo: new Set([
@@ -18,12 +28,7 @@ const PLAN_FEATURES = {
     '/payroll', '/recurring', '/bank', '/excel', '/sync', '/team',
     '/wa-templates', '/sms',
   ]),
-  multi: new Set([
-    ...BASIC_PATHS, '/inbox', '/wa-chase', '/documents', '/portal',
-    '/expenses', '/petty-cash', '/accounting', '/reports', '/employees',
-    '/payroll', '/recurring', '/bank', '/excel', '/sync', '/team',
-    '/wa-templates', '/sms', '/branches', '/webhooks', '/portal-admin',
-  ]),
+  multi: FULL_TRIAL_PATHS,
 }
 
 const OWNER_ONLY = new Set(['/owner-console', '/owner-recovery', '/dev-portal'])
@@ -33,17 +38,21 @@ export function normalizedPlan(status) {
   return featurePlanGroup(raw) || normalizePlanId(raw) || ''
 }
 
+export function isTrialActive(status) {
+  return !status?.licensed && Number(status?.trialDaysLeft || 0) > 0
+}
+
 export function canAccessPath(pathname, status, isOwner = false) {
   let path = String(pathname || '/').split('?')[0]
   if (path.startsWith('/invoices/')) path = '/invoices'
   if (path.startsWith('/tickets')) path = '/tickets'
+  if (path.startsWith('/quotes/')) path = '/quotes'
   if (path.startsWith('/portal/')) path = '/portal'
   if (OWNER_ONLY.has(path)) return !!isOwner
   if (path === '/content-studio') return true
-  if (path === '/privacy') return true
+  if (ALWAYS_OPEN.has(path)) return true
 
   if (status?.licensed) {
-    if (path === '/license' || path === '/support' || path === '/about' || path === '/settings' || path === '/privacy') return true
     if (path === '/portal-admin') {
       const plan = normalizedPlan(status)
       return plan === 'multi' || isOwner
@@ -53,8 +62,13 @@ export function canAccessPath(pathname, status, isOwner = false) {
     return allowed.has(path)
   }
 
-  if (path === '/license' || path === '/settings' || path === '/privacy') return true
-  return TRIAL_PATHS.has(path) && Number(status?.trialDaysLeft || 0) > 0
+  // 7-day commercial trial: full multi surface
+  if (isTrialActive(status)) {
+    return FULL_TRIAL_PATHS.has(path)
+  }
+
+  // Trial ended: keep core desk stable (soft). Encourage donate / activate on /license.
+  return BASIC_PATHS.has(path)
 }
 
 export async function readAccessStatus() {
@@ -63,21 +77,11 @@ export async function readAccessStatus() {
 }
 
 export function pathFeatureLabel(pathname) {
-  const path = String(pathname || '').split('?')[0]
-  const labels = {
-    '/expenses': 'Expense management', '/petty-cash': 'Petty cash',
-    '/accounting': 'Accounting', '/reports': 'Advanced reports',
-    '/employees': 'Staff management', '/payroll': 'Payroll',
-    '/recurring': 'Recurring invoices', '/bank': 'Bank statement import',
-    '/excel': 'Spreadsheet tools', '/branches': 'Multi-branch management',
-    '/webhooks': 'API and webhooks', '/portal-admin': 'Client portal administration',
-    '/sms': 'SMS gateway', '/wa-templates': 'WhatsApp templates',
-    '/team': 'Team and seat management', '/sync': 'Advanced sync tools',
-    '/inbox': 'Team inbox', '/wa-chase': 'WhatsApp automation',
-    '/documents': 'Business document library', '/content-studio': 'Document & content studio', '/tickets': 'Job cards',
-    '/field': 'Technician field mode', '/privacy': 'Privacy & POPIA',
-    '/products': 'Products and services', '/payments': 'Payment management',
-    '/dashboard': 'Dashboard', '/settings': 'Settings',
-  }
-  return labels[path] || 'This feature'
+  const path = String(pathname || '/').split('?')[0]
+  if (path.startsWith('/invoices')) return 'Invoices'
+  if (path.startsWith('/tickets') || path === '/field') return 'Job cards'
+  if (path.startsWith('/quotes')) return 'Quotes'
+  if (path.startsWith('/clients')) return 'Clients'
+  if (path.startsWith('/reports') || path.startsWith('/accounting')) return 'Reports / books'
+  return 'This feature'
 }

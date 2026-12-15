@@ -12,20 +12,28 @@ export default function SoftLicenseBanner() {
         if (alive) setState(s)
       })
       .catch(() => {})
+    const on = () => {
+      getSoftLicenseState().then((s) => { if (alive) setState(s) }).catch(() => {})
+    }
+    window.addEventListener('sa-license-updated', on)
     return () => {
       alive = false
+      window.removeEventListener('sa-license-updated', on)
     }
   }, [])
 
-  if (!state?.showBanner) return null
+  if (!state?.showBanner || state?.licensed) return null
+
+  const ended = state.level === 'trial_ended_soft'
 
   return (
     <div
-      className="card"
+      className="card motion-fade-in"
+      role="status"
       style={{
         margin: '0 0 12px',
         padding: '10px 14px',
-        borderLeft: state.level === 'trial_ended_soft' ? '4px solid #f59e0b' : '4px solid #38bdf8',
+        borderLeft: ended ? '4px solid #f59e0b' : '4px solid #10b981',
         display: 'flex',
         flexWrap: 'wrap',
         gap: 10,
@@ -33,15 +41,20 @@ export default function SoftLicenseBanner() {
         justifyContent: 'space-between',
       }}
     >
-      <div style={{ fontSize: 13 }}>
-        <strong>Alpha license</strong>
+      <div style={{ fontSize: 13, minWidth: 0, flex: 1 }}>
+        <strong>{ended ? 'Trial ended' : '7-day full trial'}</strong>
         <span className="muted" style={{ marginLeft: 8 }}>
           {state.message}
         </span>
       </div>
-      <Link className="btn btn-outline btn-sm" to="/license">
-        License
-      </Link>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <Link className="btn btn-primary btn-sm" to="/license#contribute">
+          Donate / support
+        </Link>
+        <Link className="btn btn-outline btn-sm" to="/license">
+          Licence
+        </Link>
+      </div>
     </div>
   )
 }

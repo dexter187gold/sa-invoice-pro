@@ -1,15 +1,15 @@
 /**
- * Soft device license for free-tier alpha.
- * Never hard-blocks the desk during alpha — banners + gentle limits only.
+ * Soft device license for commercial pilot / tester trial.
+ * 7-day full desk; after trial soft messaging + donate — no hard crash of workspace.
  */
-import { getLicenseStatus } from './license.js'
+import { getLicenseStatus, ALPHA_TRIAL_DAYS } from './license.js'
 
-/** Alpha window: soft mode always allows core desk features. */
+/** Soft mode: never hard-lock the whole app after trial (stability). */
 export const ALPHA_SOFT_MODE = true
 
 export const SOFT_LIMITS = {
   maxDevicesHint: 3,
-  trialDaysSoft: 30,
+  trialDaysSoft: ALPHA_TRIAL_DAYS || 7,
 }
 
 export async function getSoftLicenseState() {
@@ -21,17 +21,17 @@ export async function getSoftLicenseState() {
 
   if (licensed) {
     level = 'ok'
-    message = 'Device licensed'
+    message = 'Licensed workspace'
   } else if (trialDaysLeft != null && trialDaysLeft <= 0) {
     level = 'trial_ended_soft'
     message =
-      'Trial period ended — alpha soft mode stays open. Activate a license when you go paid.'
-  } else if (trialDaysLeft != null && trialDaysLeft <= 7) {
+      'Your 7-day full trial has ended. Core desk stays available. Like the app? A small donation keeps SA Invoice Pro alive — or activate a licence when ready.'
+  } else if (trialDaysLeft != null && trialDaysLeft <= 2) {
     level = 'warn'
-    message = `${trialDaysLeft} trial day(s) left — desk stays fully usable in alpha.`
+    message = `${trialDaysLeft} day(s) left on your full-capability trial. Enjoy the desk — donate if it helps your business.`
   } else {
     level = 'ok'
-    message = `Alpha trial · ${trialDaysLeft ?? '—'} of ${st.trialDaysTotal ?? 30} days soft window`
+    message = `Full commercial trial · ${trialDaysLeft ?? '—'} of ${st.trialDaysTotal ?? 7} days · every desk feature unlocked`
   }
 
   return {
@@ -39,9 +39,8 @@ export async function getSoftLicenseState() {
     softMode: ALPHA_SOFT_MODE,
     level,
     message,
-    /** Always true in alpha — no hard lock. */
     canUseDesk: true,
-    showBanner: level === 'warn' || level === 'trial_ended_soft',
+    showBanner: !licensed && (level === 'warn' || level === 'trial_ended_soft' || (trialDaysLeft != null && trialDaysLeft <= 7)),
   }
 }
 
