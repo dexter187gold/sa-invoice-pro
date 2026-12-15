@@ -32,30 +32,108 @@ export async function getServerUrl() {
   return url || ''
 }
 
-export async function setServerUrl(url) {
-  await setSetting('licenseServerUrl', String(url || '').trim().replace(/\/$/, ''))
+export async function hasServerProof() {
+  const meta = await getSetting('licenseMeta', null)
+  return !!(meta && meta.server === true && (meta.activationToken || meta.token))
 }
 
-export async function getLicenseKey() {
-  return (await getSetting('licenseKey', '')) || ''
-}
-
-export async function setLicenseKey(key) {
-  await setSetting('licenseKey', String(key || '').trim())
-}
-
-export async function getLicenseMeta() {
-  return (await getSetting('licenseMeta', null)) || null
-}
-
-export async function setLicenseMeta(meta) {
-  await setSetting('licenseMeta', meta || null)
-}
-
-export async function clearLicense() {
+export async function clearLicenseLocal() {
   await setSetting('licenseKey', '')
   await setSetting('licenseMeta', null)
   try { window.dispatchEvent(new Event('sa-license-updated')) } catch {}
+}
+
+export async function handshake() {
+  const base = await getServerUrl()
+  if (!base) return { ok: false, error: 'no_server' }
+  try {
+    const res = await fetch(base + '/api/health')
+    return { ok: res.ok, status: res.status }
+  } catch (e) {
+    return { ok: false, error: e.message }
+  }
+}
+
+export async function requestLicense() {
+  const base = await getServerUrl()
+  const hwid = await getHardwareId()
+  if (!base) return { ok: false, error: 'no_server' }
+  try {
+    const res = await fetch(base + '/api/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hwid }),
+    })
+    const j = await res.json().catch(() => ({}))
+    return { ok: res.ok, ...j }
+  } catch (e) {
+    return { ok: false, error: e.message }
+  }
+}
+
+export async function activate(key) {
+  const k = String(key || '').trim()
+  if (!k) return { ok: false, error: 'Enter a licence key' }
+  const base = await getServerUrl()
+  if (!base) return { ok: false, error: 'Licence server URL not configured' }
+  const hwid = await getHardwareId()
+  try {
+    const res = await fetch(base + '/api/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: k, hwid }),
+    })
+    const j = await res.json().catch(() => ({}))
+    if (!res.ok || j.ok === false) {
+      return { ok: false, error: j.error || j.message || 'Activate failed' }
+    }
+    await setSetting('licenseKey', k)
+    await setSetting('licenseMeta', {
+      server: true,
+      activationToken: j.token || j.activationToken || j.proof || true,
+      plan: j.plan || j.planId || j.tier || 'solo',
+      activatedAt: new Date().toISOString(),
+      remote: j,
+    })
+    try { window.dispatchEvent(new Event('sa-license-updated')) } catch {}
+    return { ok: true, remote: j }
+  } catch (e) {
+    return { ok: false, error: e.message }
+  }
+}
+
+export async function revalidateLicense() {
+  const key = (await getSetting('licenseKey', '')) || ''
+  const base = await getServerUrl()
+  if (!base || !key) return { ok: false, licensed: false, reason: 'missing' }
+  const hwid = await getHardwareId()
+  try {
+    const res = await fetch(base + '/api/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, hwid }),
+    })
+    const j = await res.json().catch(() => ({}))
+    const licensed = j.ok === true && (j.licensed === true || j.status === 'licensed' || j.mode === 'licensed')
+    if (!licensed) return { ok: false, licensed: false, reason: j.error || 'not_licensed', remote: j }
+    const meta = (await getSetting('licenseMeta', null)) || {}
+    await setSetting('licenseMeta', {
+      ...meta,
+      server: true,
+      activationToken: j.token || j.activationToken || meta.activationToken || true,
+      plan: j.plan || j.planId || meta.plan || 'solo',
+      validatedAt: new Date().toISOString(),
+    })
+    return { ok: true, licensed: true, remote: j }
+  } catch (e) {
+    const meta = await getSetting('licenseMeta', null)
+    const proof = !!(meta && meta.server && (meta.activationToken || meta.token))
+    return { ok: proof, licensed: proof, offline: true, error: e.message }
+  }
+}
+
+export async function fullActivate() {
+  return activate(await getSetting('licenseKey', ''))
 }
 
 export async function ensureTrialStarted() {
@@ -67,25 +145,15 @@ export async function ensureTrialStarted() {
   return trialStart
 }
 
-/**
- * Primary status used by access control and banners.
- * Trial: full desk for ALPHA_TRIAL_DAYS. Licensed: server-proof key.
- */
 export async function getLicenseStatus() {
-  await recoverDeviceLicenseSettings?.().catch?.(() => {})
+  try { await recoverDeviceLicenseSettings?.() } catch {}
   const trialStart = await ensureTrialStarted()
-  const key = (await getLicenseKey()) || ''
-  const meta = await getLicenseMeta()
+  const key = (await getSetting('licenseKey', '')) || ''
+  const meta = await getSetting('licenseMeta', null)
   const token = meta?.activationToken || meta?.token || ''
   const elapsed = (Date.now() - new Date(trialStart).getTime()) / 86400000
   const trialDaysLeft = Math.max(0, Math.ceil(ALPHA_TRIAL_DAYS - elapsed))
-
   const licensed = !!(key && meta && meta.server === true && (token || meta.activationToken))
-
-  if (licensed && (!meta.plan || String(meta.plan).toLowerCase() === 'standard')) {
-    // keep as-is
-  }
-
   return {
     licensed,
     key: licensed ? key : null,
@@ -98,65 +166,19 @@ export async function getLicenseStatus() {
   }
 }
 
-export async function activateLicense(key, opts = {}) {
-  const k = String(key || '').trim()
-  if (!k) return { ok: false, error: 'Enter a licence key' }
+export async function getRemoteDeviceStatus() {
   const base = await getServerUrl()
-  if (!base) return { ok: false, error: 'Licence server URL not configured' }
   const hwid = await getHardwareId()
+  if (!base) return { ok: false }
   try {
-    const res = await fetch(`${base}/api/activate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: k, hwid, ...opts }),
-    })
+    const res = await fetch(base + '/api/device/' + encodeURIComponent(hwid))
     const j = await res.json().catch(() => ({}))
-    if (!res.ok || j.ok === false) {
-      return { ok: false, error: j.error || j.message || `Activate failed (${res.status})` }
-    }
-    await setLicenseKey(k)
-    await setLicenseMeta({
-      server: true,
-      activationToken: j.token || j.activationToken || j.proof || true,
-      plan: j.plan || j.planId || j.tier || 'solo',
-      activatedAt: new Date().toISOString(),
-      remote: j,
-    })
-    try { window.dispatchEvent(new Event('sa-license-updated')) } catch {}
-    return { ok: true, remote: j }
+    return { ok: res.ok, ...j }
   } catch (e) {
-    return { ok: false, error: e?.message || String(e) }
+    return { ok: false, error: e.message }
   }
 }
 
-export async function validateLicenseRemote() {
-  const key = await getLicenseKey()
-  const base = await getServerUrl()
-  if (!base || !key) return { ok: false, licensed: false, reason: 'missing' }
-  const hwid = await getHardwareId()
-  try {
-    const res = await fetch(`${base}/api/validate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key, hwid }),
-    })
-    const j = await res.json().catch(() => ({}))
-    const licensed = j.ok === true && (j.licensed === true || j.status === 'licensed' || j.mode === 'licensed')
-    if (!licensed) {
-      return { ok: false, licensed: false, reason: j.error || 'not_licensed', remote: j }
-    }
-    const meta = await getLicenseMeta() || {}
-    await setLicenseMeta({
-      ...meta,
-      server: true,
-      activationToken: j.token || j.activationToken || meta.activationToken || true,
-      plan: j.plan || j.planId || meta.plan || 'solo',
-      validatedAt: new Date().toISOString(),
-    })
-    return { ok: true, licensed: true, remote: j }
-  } catch (e) {
-    const meta = await getLicenseMeta()
-    const proof = !!(meta && meta.server && (meta.activationToken || meta.token))
-    return { ok: proof, licensed: proof, offline: true, error: e.message }
-  }
+export async function pingLicenseServer() {
+  return handshake()
 }
