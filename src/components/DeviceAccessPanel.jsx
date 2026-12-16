@@ -25,6 +25,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
   const [bioPrefs, setBioPrefs] = useState(() => loadBioPrefs())
   const [bioBusy, setBioBusy] = useState(false)
   const [bioOk, setBioOk] = useState(null)
+  const bioMatchesAccount = !!(bioPrefs.enabled && bioPrefs.accountLabel === String(userLabel || 'SA Invoice Pro user').trim().toLowerCase())
 
   useEffect(() => {
     let alive = true
@@ -43,7 +44,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
         {bioOk === null ? ' Checking device…' : ''}
       </p>
       <p className="muted" style={{ fontSize: 12 }}>
-        Status: {bioPrefs.enabled ? 'Enabled' : 'Not set up'}
+        Status: {bioMatchesAccount ? 'Enabled for this account' : bioPrefs.enabled ? 'Registered to another profile' : 'Not set up'}
         {bioPrefs.setupAt ? ` · since ${new Date(bioPrefs.setupAt).toLocaleString()}` : ''}
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -64,9 +65,9 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
             }
           }}
         >
-          {bioBusy ? 'Waiting…' : bioPrefs.enabled ? 'Re-register biometrics' : 'Set up biometrics'}
+          {bioBusy ? 'Waiting…' : bioMatchesAccount ? 'Re-register device authentication' : 'Set up device authentication'}
         </button>
-        {bioPrefs.enabled ? (
+        {bioMatchesAccount ? (
           <>
             <button
               type="button"
@@ -92,7 +93,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
               disabled={bioBusy}
               onClick={() => {
                 setBioPrefs(disableBiometric())
-                toast?.('Biometrics disabled on this device', 'success')
+                toast?.('Device authentication disabled on this device', 'success')
               }}
             >
               Turn off
