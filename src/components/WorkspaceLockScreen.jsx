@@ -6,7 +6,9 @@ export default function WorkspaceLockScreen({ user, unlock, unlockWithBiometric,
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const biometricEnabled = loadBioPrefs().enabled
+  const bioPrefs = loadBioPrefs()
+  const accountLabel = String(user?.email || user?.name || 'SA Invoice Pro user').trim().toLowerCase()
+  const biometricEnabled = !!(bioPrefs.enabled && bioPrefs.publicKey && bioPrefs.accountLabel === accountLabel)
 
   useEffect(() => {
     const background = document.querySelectorAll('.shell, .mobile-bar, .sa-orb-dock, .desktop-account-actions, .sa-orb-backdrop')
