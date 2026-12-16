@@ -1,7 +1,7 @@
 # AI Handoff Board — SA Invoice Pro
 
 **Update this file when you finish a session.**  
-The other agent must read it at session start (with `docs/AI_DEVELOPMENT_PROTOCOL.md` and recent commits).
+Read with `docs/AI_DEVELOPMENT_PROTOCOL.md` and recent commits.
 
 ---
 
@@ -11,31 +11,33 @@ The other agent must read it at session start (with `docs/AI_DEVELOPMENT_PROTOCO
 |-------|--------|
 | **Last updated** | 2026-12-16 |
 | **Updated by** | Grok (`grokbackend`) |
-| **App tip focus** | Catalog install via TYPE_PACK_MAP; businessTypeLocked; 7-day trial |
+| **App tip focus** | `catalogPackInstalledAt` on company after install |
 
 ### Grok (backend) — last done
 
-- Protocol + handoff board  
-- `businessTypeLockBackend` + `saveCompany` lock  
-- **`installModulePack` now uses `TYPE_PACK_MAP` / `packsForBusiness`** so all verticals with catalogs install (not only MODULE_SETUP legacy keys)  
-- `moduleSetupForType` exposes `packKeys[]`  
+- `installModulePack` stamps company fields on success:  
+  - `catalogPackInstalledAt`  
+  - `catalogPackKeys`  
+  - `catalogPackLabel`  
+  - `catalogPackItemCount`  
+  - `catalogPackBusinessType`  
+- Helper: `hasCatalogPackInstalled(company)`  
+- Install response includes `catalogPackInstalledAt` for UI  
 
 ### ChatGPT (frontend) — last done
 
-- _(none recorded yet — please fill on next `chatgptfrontend:` commit)_  
+- _(fill on next `chatgptfrontend:` commit)_  
 
 ### Next for ChatGPT (frontend)
 
-- Page titles use vertical labels (Tickets/Products)  
-- Settings: business type read-only when `businessTypeLocked`  
-- Show install-pack result using `packKeys` / label from install response  
-- Mobile + desktop a11y; keep visual identity  
+- Read `company.catalogPackInstalledAt` to show “Pack installed” in ModuleSetupStep  
+- Vertical page titles + locked business type in Settings  
+- a11y / identity polish  
 
 ### Next for Grok (backend)
 
-- Optional: mark catalog install complete on company (`catalogPackInstalledAt`)  
-- Trial/license only if bugs reported  
-- License server only on human request  
+- Idle unless human requests license server / trial bugs  
+- Optional later: prevent duplicate full re-install without confirm (data rule)  
 
 ### Blockers
 
