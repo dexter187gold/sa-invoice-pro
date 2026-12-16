@@ -128,6 +128,7 @@ export default function Shell({ children, sections: sectionsProp }) {
 
   return (
     <>
+      <a className="saip-skip-link" href="#main-content">Skip to main content</a>
       {locked ? <WorkspaceLockScreen user={user} unlock={unlock} unlockWithBiometric={unlockWithBiometric} onSignOut={handleSignOut} /> : null}
       <style>{`
         .desktop-account-actions{display:none}
