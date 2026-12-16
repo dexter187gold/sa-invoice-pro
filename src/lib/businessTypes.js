@@ -1,3 +1,5 @@
+import { applyVertical } from '../verticals/applyVertical.js'
+
 /**
  * SA SME business types — owner catalogue.
  * Each type shares the same desk shell; modules + accent only change emphasis.
@@ -89,25 +91,25 @@ export const BUSINESS_TYPES = [
     id: 'legal',
     label: 'Legal / Attorneys',
     short: 'Legal',
-    desc: 'Law firms, conveyancing, legal aid',
-    modules: ['core', 'legal', 'documents', 'jobs'],
-    accent: '#a78bfa',
+    desc: 'Practices, chambers, legal services',
+    modules: ['core', 'legal', 'jobs', 'documents'],
+    accent: '#94a3b8',
     navStyle: 'clean',
   },
   {
     id: 'accounting',
     label: 'Accounting / Bookkeeping',
     short: 'Accounting',
-    desc: 'Tax practitioners, bookkeepers, CFOs-as-a-service',
-    modules: ['core', 'accounting', 'documents'],
-    accent: '#34d399',
+    desc: 'Bookkeepers, accountants, tax practices',
+    modules: ['core', 'accounting', 'jobs'],
+    accent: '#2dd4bf',
     navStyle: 'clean',
   },
   {
     id: 'logistics',
-    label: 'Logistics / Courier / Transport',
+    label: 'Logistics / Transport',
     short: 'Logistics',
-    desc: 'Deliveries, fleet, courier',
+    desc: 'Couriers, fleet, owner-drivers',
     modules: ['core', 'logistics', 'jobs', 'field'],
     accent: '#0ea5e9',
     navStyle: 'field',
@@ -116,85 +118,87 @@ export const BUSINESS_TYPES = [
     id: 'education',
     label: 'Education / Training',
     short: 'Education',
-    desc: 'Training centres, tutors, academies',
-    modules: ['core', 'education', 'jobs', 'documents'],
-    accent: '#818cf8',
+    desc: 'Trainers, academies, tutors',
+    modules: ['core', 'education', 'jobs'],
+    accent: '#a78bfa',
     navStyle: 'soft',
   },
   {
     id: 'manufacturing',
-    label: 'Manufacturing / Light industry',
+    label: 'Manufacturing / Workshop',
     short: 'Manufacturing',
-    desc: 'Workshops, fabrication, small factories',
+    desc: 'Light manufacturing, production',
     modules: ['core', 'manufacturing', 'jobs', 'products'],
-    accent: '#94a3b8',
+    accent: '#78716c',
     navStyle: 'field',
   },
   {
     id: 'property',
-    label: 'Real estate / Property',
+    label: 'Property / Facilities',
     short: 'Property',
-    desc: 'Agents, rentals, body corporates',
-    modules: ['core', 'property', 'documents', 'jobs'],
-    accent: '#2dd4bf',
+    desc: 'Facilities, maintenance contracts',
+    modules: ['core', 'property', 'jobs', 'field'],
+    accent: '#14b8a6',
     navStyle: 'clean',
   },
   {
     id: 'security',
     label: 'Security / Guarding',
     short: 'Security',
-    desc: 'Guarding, armed response admin, CCTV install',
+    desc: 'Guarding, response, site security',
     modules: ['core', 'security', 'jobs', 'field'],
-    accent: '#f43f5e',
-    navStyle: 'optic',
+    accent: '#fbbf24',
+    navStyle: 'field',
   },
   {
     id: 'cleaning',
-    label: 'Cleaning / Facilities',
+    label: 'Cleaning / Hygiene',
     short: 'Cleaning',
-    desc: 'Contract cleaning, facilities management',
+    desc: 'Contract cleaning, hygiene services',
     modules: ['core', 'cleaning', 'jobs', 'field'],
-    accent: '#4ade80',
+    accent: '#34d399',
     navStyle: 'field',
   },
   {
     id: 'creative',
-    label: 'Marketing / Creative agency',
+    label: 'Creative / Media',
     short: 'Creative',
-    desc: 'Agencies, designers, media',
+    desc: 'Studios, design, media production',
     modules: ['core', 'creative', 'jobs', 'documents'],
     accent: '#c084fc',
     navStyle: 'soft',
   },
   {
     id: 'nonprofit',
-    label: 'Non-profit / NGO / Church',
+    label: 'Nonprofit / NPO',
     short: 'NPO',
-    desc: 'NPOs, churches, community orgs',
-    modules: ['core', 'nonprofit', 'documents'],
-    accent: '#fbbf24',
+    desc: 'Nonprofits, community organisations',
+    modules: ['core', 'nonprofit', 'jobs', 'documents'],
+    accent: '#4ade80',
     navStyle: 'soft',
   },
   {
     id: 'other',
-    label: 'Other / General SME',
+    label: 'General business',
     short: 'General',
-    desc: 'Any other South African small business',
-    modules: ['core'],
-    accent: '#14b8a6',
-    navStyle: 'optic',
+    desc: 'Mixed service and product businesses',
+    modules: ['core', 'jobs'],
+    accent: '#94a3b8',
+    navStyle: 'clean',
   },
 ]
 
 const LEGACY_LABEL_MAP = {
-  'IT / MSP': 'it_msp',
-  Consulting: 'consulting',
-  'Retail / POS': 'retail',
+  IT: 'it_msp',
+  'IT / Electronics': 'it_msp',
+  Retail: 'retail',
   Trades: 'trades',
-  Agriculture: 'agriculture',
-  Legal: 'legal',
+  Automotive: 'automotive',
+  Hospitality: 'hospitality',
+  Beauty: 'beauty',
   Medical: 'medical',
-  Other: 'other',
+  Legal: 'legal',
+  Consulting: 'consulting',
 }
 
 export function getBusinessType(idOrLabel) {
@@ -212,16 +216,18 @@ export function businessTypeOptions() {
   return BUSINESS_TYPES.map((t) => ({ value: t.id, label: t.label, desc: t.desc }))
 }
 
-export function applyBusinessType(idOrLabel) {
+export function applyBusinessType(idOrLabel, opts = {}) {
   const type = getBusinessType(idOrLabel)
-  const root = document.documentElement
-  root.setAttribute('data-business-type', type.id)
-  root.setAttribute('data-nav-style', type.navStyle)
-  root.style.setProperty('--biz-accent', type.accent)
-  root.style.setProperty('--biz-accent-soft', type.accent + '22')
   try {
-    localStorage.setItem('sa_business_type', type.id)
-  } catch {}
+    applyVertical(type.id, { force: !!opts.force, lock: !!opts.lock })
+  } catch {
+    const root = document.documentElement
+    root.setAttribute('data-business-type', type.id)
+    root.setAttribute('data-nav-style', type.navStyle)
+    root.style.setProperty('--biz-accent', type.accent)
+    root.style.setProperty('--biz-accent-soft', type.accent + '22')
+    try { localStorage.setItem('sa_business_type', type.id) } catch {}
+  }
   try {
     window.dispatchEvent(new CustomEvent('sa-business-type', { detail: type }))
   } catch {}
