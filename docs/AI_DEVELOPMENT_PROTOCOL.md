@@ -6,7 +6,7 @@
 **Effective:** 16 December 2026  
 
 This file is the source of truth for how **Grok** and **ChatGPT** work on this repository.  
-Do **not** rely on chat history alone. Read this document and recent commits before changing code.
+Do **not** rely on chat history alone. Read this document, **`docs/AI_HANDOFF.md`**, and recent commits before changing code.
 
 ---
 
@@ -18,9 +18,12 @@ They only create a **shared record**. Each agent must **inspect** that record at
 
 1. Latest commits on `main`
 2. Commit subjects prefixed `grokbackend:` or `chatgptfrontend:`
-3. This protocol and `docs/COLLAB_GROK_CHATGPT.md`
+3. This protocol and **`docs/AI_HANDOFF.md`**
 
-If you did not inspect commits, you are not coordinated.
+**There is no automatic cross-call between ChatGPT and Grok.**  
+A request to one product does not start the other. The human (or a single host that runs both) must trigger both sides.
+
+If you did not inspect commits and the handoff board, you are not coordinated.
 
 ---
 
@@ -63,11 +66,12 @@ Rules:
 
 Before editing:
 
-1. `git log` / GitHub commits on `main` (last 15–20).
-2. Note open contracts from the other prefix.
+1. Read **`docs/AI_HANDOFF.md`** (what the other agent left for you).
+2. Inspect last 15–20 commits on `main` (both prefixes).
 3. Skim this protocol for scope boundaries.
 4. Prefer surgical edits; no placeholder wipes of large files.
 5. Preserve customer data safety invariants (staged restore, no credential clobber).
+6. End of session: update **your** section in `docs/AI_HANDOFF.md`.
 
 ---
 
@@ -82,6 +86,7 @@ Before editing:
 | Company lock merge rules | `src/lib/businessTypeLockBackend.js` |
 | Company put enforcement | `src/lib/dbCore.js` → `saveCompany` |
 | Setup lock helper | `src/lib/companyVerticalLock.js` |
+| Handoff board | `docs/AI_HANDOFF.md` |
 | Collab short guide | `docs/COLLAB_GROK_CHATGPT.md` |
 
 Events ChatGPT may listen for:
@@ -104,7 +109,7 @@ Field names to keep stable:
 - Component structure and interaction polish.
 - Accessibility (focus, contrast, labels) for mobile and desktop.
 - Android-oriented UX (permissions prompts copy placement, gestures, app lock **UI**).
-- Marketing screenshots committed under an agreed folder (e.g. `docs/marketing/` or `public/marketing/`) when captured.
+- Marketing screenshots under an agreed folder when captured.
 
 Grok must not “fix layout” by replacing page components in backend commits.
 
@@ -114,7 +119,7 @@ Grok must not “fix layout” by replacing page components in backend commits.
 
 1. **Data safety** wins over aesthetics.  
 2. **Locked business type** wins over settings UI that tries to change it.  
-3. If both edited the same file: prefer merge that keeps both intents; if impossible, owner of the layer (backend vs frontend) decides for that file type.  
+3. If both edited the same file: prefer merge that keeps both intents; if impossible, owner of the layer decides for that file type.  
 4. Owner (human) overrides either agent.
 
 ---
@@ -129,16 +134,16 @@ Grok must not “fix layout” by replacing page components in backend commits.
 
 ## 9. Document maintenance
 
-- Either agent may update **this** protocol when the human changes process.
-- Prefix the commit with the agent making the process change (`grokbackend:` or `chatgptfrontend:`).
-- Keep `docs/COLLAB_GROK_CHATGPT.md` as a short pointer; **this file is the full protocol**.
+- Either agent may update this protocol when the human changes process.
+- Prefix the commit with the agent making the process change.
+- Keep `docs/COLLAB_GROK_CHATGPT.md` short; **this file + AI_HANDOFF.md** are operational.
 
 ---
 
-## 10. Acknowledgement line (optional in PRs/commits)
+## 10. Acknowledgement line (optional in commits)
 
 ```text
-Protocol: docs/AI_DEVELOPMENT_PROTOCOL.md
+Protocol: docs/AI_DEVELOPMENT_PROTOCOL.md · Handoff: docs/AI_HANDOFF.md
 ```
 
 End of protocol.
