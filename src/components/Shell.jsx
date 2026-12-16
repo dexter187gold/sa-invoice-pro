@@ -11,6 +11,7 @@ import ActiveSeatChip from './ActiveSeatChip'
 import AppLogo from './AppLogo'
 import OrbNavigation from './OrbNavigation'
 import { ROOT_NAV, SECTION_NAV, sectionFromPath } from './shellNav'
+import { verticalizeNavLinks } from '../lib/verticalNav'
 import { displayAppName } from '../lib/whiteLabel'
 import GestureLayer from './GestureLayer'
 import { loadGesturePrefs } from '../lib/deviceAccess'
@@ -53,7 +54,7 @@ export default function Shell({ children, sections: sectionsProp }) {
     return () => window.removeEventListener('sa-ui-layout', on)
   }, [])
 
-  const visibleRootNav = ROOT_NAV.filter((item) => item.to !== '/dev-portal' && (
+  const visibleRootNav = verticalizeNavLinks(ROOT_NAV).filter((item) => item.to !== '/dev-portal' && (
     item.to === '/owner-console' || item.to === '/owner-recovery'
       ? !!(user?.isOwner || user?.role === 'owner' || user?.role === 'Owner')
       : canAccessPath(item.to, accessStatus, !!(user?.isOwner || user?.role === 'owner' || user?.role === 'Owner'))
