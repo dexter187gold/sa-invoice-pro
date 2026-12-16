@@ -322,7 +322,7 @@ export function AppProvider({ children }) {
   }
 
   const unlockWithBiometric = async () => {
-    await verifyBiometric()
+    await verifyBiometric(user?.email || user?.name || 'SA Invoice Pro user')
     clearWorkspaceLock()
     return true
   }
