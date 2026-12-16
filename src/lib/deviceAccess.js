@@ -92,6 +92,10 @@ function b64ToBuf(b64) {
   return bytes.buffer
 }
 
+function normalizeAccountLabel(value) {
+  return String(value || '').trim().toLowerCase()
+}
+
 function b64Url(buf) {
   return bufToB64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
 }
@@ -147,12 +151,16 @@ export async function setupBiometric(userLabel = 'SA Invoice Pro user') {
     enabled: true,
     credentialId: bufToB64(cred.rawId),
     publicKey: bufToB64(publicKey),
+    accountLabel: normalizeAccountLabel(userLabel),
     setupAt: new Date().toISOString(),
   })
 }
 
-export async function verifyBiometric() {
+export async function verifyBiometric(expectedAccountLabel) {
   const prefs = loadBioPrefs()
+  if (!prefs.accountLabel || prefs.accountLabel !== normalizeAccountLabel(expectedAccountLabel)) {
+    throw new Error('Device authentication is not registered for this account. Re-register it in Settings.')
+  }
   if (!prefs.enabled || !prefs.credentialId || !prefs.publicKey) {
     throw new Error('Secure device authentication is not set up on this device')
   }
@@ -198,5 +206,5 @@ export async function verifyBiometric() {
 }
 
 export function disableBiometric() {
-  return saveBioPrefs({ enabled: false, credentialId: null, publicKey: null, setupAt: null })
+  return saveBioPrefs({ enabled: false, credentialId: null, publicKey: null, accountLabel: null, setupAt: null })
 }
