@@ -115,3 +115,12 @@ export async function flushPendingPaystackRefs() {
     deepLink: lastInvoice?.id ? `/invoices/${lastInvoice.id}` : null,
   }
 }
+
+
+/**
+ * App boot compatibility entry point. The URL handler is a no-op when there is
+ * no Paystack reference, so normal launches never mutate invoice state.
+ */
+export async function applyPendingPaystackReturn() {
+  return applyPaystackReturnFromUrl()
+}
