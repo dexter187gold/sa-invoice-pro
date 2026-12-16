@@ -12,7 +12,6 @@ import { applyUiLayoutOnBoot } from './lib/uiLayout'
 import { applyPendingPaystackReturn } from './lib/paystackApply'
 
 import './styles.css'
-import './styles.accessibility.css'
 import './styles.auth.css'
 import './styles.auth-recovery.css'
 import './styles.ux.css'
@@ -36,6 +35,7 @@ import './styles.glass.css'
 import './styles.white-label.css'
 import './styles.layout-traditional.css'
 import './styles.responsive-2027.css'
+import './styles.accessibility.css'
 
 try {
   loadSavedTheme?.()
