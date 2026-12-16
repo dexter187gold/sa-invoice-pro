@@ -36,10 +36,10 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
 
   return (
     <div className="form-grid">
-      <h3 style={{ marginTop: 0 }}>Biometrics (this device)</h3>
+      <h3 style={{ marginTop: 0 }}>Android / device authentication</h3>
       <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-        Optional Face ID / fingerprint / Windows Hello. Off until you set it up.
-        {bioOk === false ? ' This device or browser does not report a platform authenticator.' : ''}
+        Optional system authentication using fingerprint, face recognition or the device screen-lock credential where supported. Off until you set it up.
+        {bioOk === false ? ' This device or browser does not report a supported platform authenticator.' : ''}
         {bioOk === null ? ' Checking device…' : ''}
       </p>
       <p className="muted" style={{ fontSize: 12 }}>
@@ -56,9 +56,9 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
             try {
               const next = await setupBiometric(userLabel || 'SA Invoice Pro')
               setBioPrefs(next)
-              toast?.('Biometrics enabled on this device', 'success')
+              toast?.('Device authentication enabled on this device', 'success')
             } catch (e) {
-              toast?.(e?.message || 'Biometric setup failed', 'error')
+              toast?.(e?.message || 'Device authentication setup failed', 'error')
             } finally {
               setBioBusy(false)
             }
@@ -76,7 +76,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
                 setBioBusy(true)
                 try {
                   await verifyBiometric()
-                  toast?.('Biometric check OK', 'success')
+                  toast?.('Device authentication check OK', 'success')
                 } catch (e) {
                   toast?.(e?.message || 'Check failed', 'error')
                 } finally {
@@ -84,7 +84,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
                 }
               }}
             >
-              Test unlock
+              Test device unlock
             </button>
             <button
               type="button"
