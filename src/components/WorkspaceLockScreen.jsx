@@ -62,7 +62,7 @@ export default function WorkspaceLockScreen({ user, unlock, unlockWithBiometric,
         </form>
         {biometricEnabled ? (
           <button type="button" className="btn btn-outline saip-lock-biometric" onClick={biometric} disabled={busy}>
-            {busy ? 'Waiting…' : 'Unlock with device biometrics'}
+            {busy ? 'Waiting…' : 'Unlock with Android device lock'}
           </button>
         ) : null}
         {error ? <p className="saip-lock-error" role="alert">{error}</p> : null}
