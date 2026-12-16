@@ -12,6 +12,7 @@ import { applyUiLayoutOnBoot } from './lib/uiLayout'
 import { applyPendingPaystackReturn } from './lib/paystackApply'
 
 import './styles.css'
+import './styles.accessibility.css'
 import './styles.auth.css'
 import './styles.auth-recovery.css'
 import './styles.ux.css'
