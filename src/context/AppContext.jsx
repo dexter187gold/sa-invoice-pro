@@ -11,6 +11,7 @@ import { ensureWorkspaceSynced, flushPushQueue, describeEnsureResult } from '../
 import { cloudLogin, cloudRegister } from '../lib/cloudAuth'
 import { isolateLicenseForAccount } from '../lib/licenseIsolation'
 import { assertAndRegisterDevice } from '../lib/deviceLimits'
+import { verifyBiometric } from '../lib/deviceAccess'
 
 const AppCtx = createContext(null)
 const FIVE_MIN_MS = 5 * 60 * 1000
@@ -27,6 +28,7 @@ const syncActivity = (state) => { try { document.documentElement.dataset.saipSyn
 
 export function AppProvider({ children }) {
   const [ready, setReady] = useState(false)
+  const [locked, setLocked] = useState(() => { try { return localStorage.getItem('sa_workspace_locked') === '1' } catch { return false } })
   const [user, setUser] = useState(null)
   const [company, setCompany] = useState(null)
   const [clients, setClients] = useState([])
@@ -172,13 +174,12 @@ export function AppProvider({ children }) {
     let timer
     let expired = false
     let lastActivityAt = Date.now()
-    const signOutForInactivity = () => {
+    const lockForInactivity = () => {
       if (expired) return
       expired = true
-      try { setSession(null) } catch {}
-      try { Sync.logout() } catch {}
-      setUser(null)
-      toast('Workspace locked after inactivity. Sign in again to continue.', 'info')
+      try { localStorage.setItem('sa_workspace_locked', '1') } catch {}
+      setLocked(true)
+      toast('Workspace locked after inactivity. Unlock to continue; your account and licence remain signed in.', 'info')
     }
     const resetTimer = () => {
       if (expired) return
@@ -191,7 +192,7 @@ export function AppProvider({ children }) {
     window.addEventListener('sa-auto-lock-updated', resetTimer)
     const onVisibility = () => {
       if (document.visibilityState !== 'visible' || expired) return
-      if (Date.now() - lastActivityAt  >= getAutoLockMs(user)) signOutForInactivity()
+      if (Date.now() - lastActivityAt  >= getAutoLockMs(user)) lockForInactivity()
       else resetTimer()
     }
     document.addEventListener('visibilitychange', onVisibility)
@@ -299,9 +300,39 @@ export function AppProvider({ children }) {
     return { cloud: false }
   }
 
-  const lock = () => { try { Sync.logout() } catch {}; setSession(null); setUser(null) }
+  const clearWorkspaceLock = () => {
+    try { localStorage.removeItem('sa_workspace_locked') } catch {}
+    setLocked(false)
+  }
 
-  const logout = () => { try { Sync.logout() } catch {}; setSession(null); setUser(null) }
+  const unlock = async (password) => {
+    if (!String(password || '')) throw new Error('Enter your account password to unlock')
+    const users = (await db.getAll(STORES.users)) || []
+    const email = String(user?.email || '').trim().toLowerCase()
+    const username = String(user?.username || '').trim().toLowerCase()
+    const localUser = users.find((row) =>
+      (user?.id && String(row.id) === String(user.id)) ||
+      (email && String(row.email || '').trim().toLowerCase() === email) ||
+      (username && String(row.username || '').trim().toLowerCase() === username)
+    )
+    if (!localUser?.password) throw new Error('No local password is available for this profile. Use device biometrics if enabled, or sign out and sign in again.')
+    if (!(await verifyPassword(password, localUser.password))) throw new Error('Incorrect password')
+    clearWorkspaceLock()
+    return true
+  }
+
+  const unlockWithBiometric = async () => {
+    await verifyBiometric()
+    clearWorkspaceLock()
+    return true
+  }
+
+  const lock = () => {
+    try { localStorage.setItem('sa_workspace_locked', '1') } catch {}
+    setLocked(true)
+  }
+
+  const logout = () => { try { Sync.logout() } catch {}; try { localStorage.removeItem('sa_workspace_locked') } catch {}; setLocked(false); setSession(null); setUser(null) }
 
   const syncNow = async () => {
     if (!canUseCloudSync()) throw new Error('Solo offline mode is on — turn it off in Settings')
@@ -315,7 +346,7 @@ export function AppProvider({ children }) {
   }
 
   const value = {
-    ready, user, company, clients, invoices, quotes, tickets, products, services,
+    ready, user, locked, unlock, unlockWithBiometric, company, clients, invoices, quotes, tickets, products, services,
     expenses, payments, employees, payslips, bankTxns, journal, accounts, timeEntries,
     toasts, toast, dismissToast, theme, setTheme, density, setDensity,
     vatEnabled, vatRate, setVatEnabled, setVatRate,
