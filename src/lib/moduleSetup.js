@@ -1,3 +1,4 @@
+import { getVerticalPack } from '../verticals/packs.js'
 /** Module-specific onboarding steps for completed SME verticals */
 import { getBusinessType } from './businessTypes.js'
 import { CATALOG_PACKS } from './installCatalogPacks.js'
@@ -66,87 +67,83 @@ export const MODULE_SETUP = {
     ],
     defaults: { defaultSupportType: 'workshop', suggestVat: true },
     routes: [
-      { to: '/tickets', label: 'Job cards' },
-      { to: '/products', label: 'Parts & services' },
-      { to: '/documents', label: 'Vehicle docs' },
+      { to: '/tickets', label: 'Vehicle jobs' },
+      { to: '/products', label: 'Parts' },
+      { to: '/documents', label: 'Repair docs' },
     ],
   },
   hospitality: {
     packKey: 'hospitality',
     title: 'Hospitality workspace',
-    intro: 'Rooms, F&B, functions and guest-facing paperwork.',
+    intro: 'Bookings, menu items and function invoicing.',
     checklist: [
-      'Install the Hospitality F&B and rooms pack',
-      'Set trading hours / kitchen note on company details',
-      'Use Quotes for functions and Invoices for walk-ins',
-      'Documents for booking confirmation and function order sheet',
+      'Load menu and function packages',
+      'Track bookings and deposits',
+      'Invoices for events and account clients',
     ],
-    defaults: { defaultSupportType: 'workshop', suggestVat: true },
+    defaults: { suggestVat: true },
     routes: [
+      { to: '/tickets', label: 'Bookings' },
+      { to: '/products', label: 'Menu & stock' },
       { to: '/invoices', label: 'Invoices' },
-      { to: '/quotes', label: 'Quotes / functions' },
-      { to: '/products', label: 'Menu & rooms' },
     ],
   },
   health_beauty: {
     packKey: 'health_beauty',
-    title: 'Health & beauty workspace',
-    intro: 'Salon, spa and wellness services with consent and aftercare paperwork.',
+    title: 'Beauty & salon workspace',
+    intro: 'Appointments, treatments and retail product sales.',
     checklist: [
-      'Install the Health & Beauty service pack',
-      'Set trading hours under module details',
-      'Use Tickets for appointments / treatment cards',
-      'Documents for consent and aftercare notes',
+      'List treatments and durations',
+      'Add retail product stock',
+      'Use Appointments for the day book',
     ],
-    defaults: { defaultSupportType: 'workshop', suggestVat: true },
+    defaults: { suggestVat: true },
     routes: [
       { to: '/tickets', label: 'Appointments' },
-      { to: '/products', label: 'Services & retail' },
-      { to: '/documents', label: 'Consent / aftercare' },
+      { to: '/products', label: 'Treatments & retail' },
+      { to: '/clients', label: 'Clients' },
     ],
   },
   medical: {
     packKey: 'medical',
-    title: 'Medical / clinic workspace',
-    intro: 'Consults, procedures, certificates and patient paperwork.',
+    title: 'Clinic workspace',
+    intro: 'Visits, procedures and careful patient invoicing.',
     checklist: [
-      'Install the Medical / Clinic service pack',
-      'Set practice hours under module details',
-      'Use Tickets for appointments / encounters',
-      'Documents for consent, sick notes and referrals',
+      'Set practice details',
+      'Catalog procedures',
+      'Respect Privacy & POPIA settings',
     ],
-    defaults: { defaultSupportType: 'workshop', suggestVat: false },
+    defaults: { suggestVat: false },
     routes: [
-      { to: '/tickets', label: 'Appointments' },
+      { to: '/tickets', label: 'Visits' },
+      { to: '/clients', label: 'Patients' },
       { to: '/invoices', label: 'Invoices' },
-      { to: '/documents', label: 'Clinical docs' },
     ],
   },
   legal: {
     packKey: 'legal',
-    title: 'Legal / practice workspace',
-    intro: 'Mandates, fee notes, matter tracking and disbursements.',
+    title: 'Legal workspace',
+    intro: 'Matters, fee items and professional invoices.',
     checklist: [
-      'Install the Legal service pack',
-      'Set practice number / specialties under module details',
-      'Use Tickets as matters / file references',
-      'Documents for engagement letters and fee notes',
+      'Set firm details carefully',
+      'Use Matters for case tracking',
+      'Quotes for fee estimates',
     ],
-    defaults: { defaultSupportType: 'remote', suggestVat: true },
+    defaults: { suggestVat: false },
     routes: [
       { to: '/tickets', label: 'Matters' },
-      { to: '/quotes', label: 'Quotes' },
-      { to: '/documents', label: 'Engagement & fee notes' },
+      { to: '/quotes', label: 'Fee estimates' },
+      { to: '/invoices', label: 'Invoices' },
     ],
   },
   consulting: {
     packKey: 'consulting',
     title: 'Consulting workspace',
-    intro: 'Retainers, T&M rates, SOW and progress notes.',
+    intro: 'Quotes, engagements and statements of work.',
     checklist: [
-      'Install the Consulting rate pack (hourly, day, retainer)',
-      'Add practice number / specialties under Company Details',
-      'Job cards default to remote / engagement',
+      'Set service rates and retainers',
+      'Use Quotes for proposals',
+      'Track engagements',
       'Documents for statement of work and status notes',
     ],
     defaults: { defaultSupportType: 'remote', suggestVat: false },
@@ -161,13 +158,23 @@ export const MODULE_SETUP = {
 export function moduleSetupForType(businessTypeId) {
   const type = getBusinessType(businessTypeId)
   const id = type.id === 'beauty' ? 'health_beauty' : type.id
-  return MODULE_SETUP[id] || MODULE_SETUP[type.id] || null
+  const legacy = MODULE_SETUP[id] || MODULE_SETUP[type.id] || null
+  const pack = getVerticalPack(type.id)
+  return {
+    packKey: legacy?.packKey || (type.id === 'beauty' ? 'health_beauty' : type.id),
+    title: pack.setupTitle || legacy?.title || type.label,
+    intro: pack.setupIntro || legacy?.intro || type.desc,
+    checklist: pack.checklist || legacy?.checklist || [],
+    defaults: legacy?.defaults || { suggestVat: true },
+    routes: pack.primaryRoutes || legacy?.routes || [],
+    verticalId: pack.id,
+  }
 }
 
 export async function installModulePack(businessTypeId) {
   const setup = moduleSetupForType(businessTypeId)
   if (!setup?.packKey || !CATALOG_PACKS[setup.packKey]) {
-    return { ok: false, n: 0, message: 'No catalog pack for this type' }
+    return { ok: false, n: 0, message: 'No catalog pack for this type yet — desk still works with manual products' }
   }
   const n = await CATALOG_PACKS[setup.packKey].run()
   return { ok: true, n, label: CATALOG_PACKS[setup.packKey].label }
