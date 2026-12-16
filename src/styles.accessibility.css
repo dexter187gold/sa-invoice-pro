@@ -1,0 +1,70 @@
+/* Accessibility layer — preserves the emerald/glass identity while improving operability. */
+:root {
+  --a11y-focus: #34d399;
+  --a11y-focus-ring: 0 0 0 3px rgba(52, 211, 153, .48);
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+html.dark, [data-theme="dark"] {
+  --green: #34d399;
+  --green-dark: #6ee7b7;
+  --green-light: #6ee7b7;
+}
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--a11y-focus);
+  outline-offset: 3px;
+  box-shadow: var(--a11y-focus-ring);
+}
+:where(button, a, input, select, textarea) {
+  scroll-margin-block: 1rem;
+}
+.saip-skip-link {
+  position: fixed;
+  z-index: 20000;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-160%);
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #064e3b;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.saip-skip-link:focus { transform: translateY(0); color: #fff; }
+.saip-sr-only {
+  position: absolute!important;
+  width: 1px!important;
+  height: 1px!important;
+  padding: 0!important;
+  margin: -1px!important;
+  overflow: hidden!important;
+  clip: rect(0,0,0,0)!important;
+  white-space: nowrap!important;
+  border: 0!important;
+}
+@media (max-width: 768px) {
+  :where(button, a, input, select, textarea, summary, [role="button"]) {
+    min-height: 48px;
+  }
+  :where(input, select, textarea) {
+    font-size: max(16px, 1em);
+  }
+  .orb-shortcut { min-height: 48px; }
+  .orb-shortcut-label { font-size: 10px!important; }
+  .sa-orb-grid a { min-height: 88px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto!important;
+    animation-duration: .01ms!important;
+    animation-iteration-count: 1!important;
+    transition-duration: .01ms!important;
+    caret-color: auto!important;
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --border: #64748b; --border-strong: #475569; }
+  html.dark, [data-theme="dark"] { --border: #64748b; --border-strong: #94a3b8; }
+  .muted { color: var(--text-secondary)!important; }
+}
