@@ -140,9 +140,27 @@ export async function getCompany() {
   }
   return all[0]
 }
-export async function saveCompany(data, { createNew = false } = {}) {
+export async function saveCompany(data, { createNew = false, allowBusinessTypeUnlock = false } = {}) {
   const existing = data?.id ? await get(STORES.company, data.id) : (createNew ? null : await getCompany())
-  const row = { ...(existing || {}), ...(data || {}), id: data?.id || existing?.id || 'main' }
+  let row = { ...(existing || {}), ...(data || {}), id: data?.id || existing?.id || 'main' }
+  try {
+    const { mergeCompanyPreservingBusinessTypeLock, normalizeCompanyLockFields } = await import('./businessTypeLockBackend.js')
+    const merged = mergeCompanyPreservingBusinessTypeLock(existing, row, { allowUnlock: allowBusinessTypeUnlock })
+    if (!merged.ok) {
+      row = {
+        ...merged.company,
+        ...(data || {}),
+        businessType: existing.businessType,
+        businessTypeLocked: true,
+        id: merged.company.id || row.id,
+      }
+    } else {
+      row = merged.company
+    }
+    row = normalizeCompanyLockFields(row)
+  } catch {
+    // Guard unavailable — still write
+  }
   await put(STORES.company, row)
   return row
 }
