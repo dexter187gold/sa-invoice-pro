@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import AppLogo from './AppLogo'
 import { loadBioPrefs } from '../lib/deviceAccess'
 
@@ -7,6 +7,32 @@ export default function WorkspaceLockScreen({ user, unlock, unlockWithBiometric,
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const biometricEnabled = loadBioPrefs().enabled
+
+  useEffect(() => {
+    const background = document.querySelectorAll('.shell, .mobile-bar, .sa-orb-dock, .desktop-account-actions, .sa-orb-backdrop')
+    const previousOverflow = document.body.style.overflow
+    background.forEach((node) => { node.inert = true })
+    document.body.style.overflow = 'hidden'
+    return () => {
+      background.forEach((node) => { node.inert = false })
+      document.body.style.overflow = previousOverflow
+    }
+  }, [])
+
+  const trapFocus = (event) => {
+    if (event.key !== 'Tab') return
+    const items = Array.from(event.currentTarget.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+    if (!items.length) { event.preventDefault(); return }
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
 
   const submit = async (event) => {
     event.preventDefault()
@@ -37,7 +63,7 @@ export default function WorkspaceLockScreen({ user, unlock, unlockWithBiometric,
   }
 
   return (
-    <section className="saip-workspace-lock" role="dialog" aria-modal="true" aria-labelledby="saip-lock-title">
+    <section className="saip-workspace-lock" role="dialog" aria-modal="true" aria-labelledby="saip-lock-title" onKeyDown={trapFocus}>
       <div className="saip-workspace-lock-card">
         <AppLogo size={76} />
         <p className="saip-lock-eyebrow">SECURE WORKSPACE</p>
