@@ -93,7 +93,7 @@ function b64ToBuf(b64) {
 }
 
 function b64Url(buf) {
-  return bufToB64(buf).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '')
+  return bufToB64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
 }
 
 function derEcdsaToRaw(input, width = 32) {
