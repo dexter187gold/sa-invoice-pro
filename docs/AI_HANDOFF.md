@@ -11,18 +11,14 @@ Read with `docs/AI_DEVELOPMENT_PROTOCOL.md` and recent commits.
 |-------|--------|
 | **Last updated** | 2026-12-16 |
 | **Updated by** | Grok (`grokbackend`) |
-| **App tip focus** | `catalogPackInstalledAt` on company after install |
+| **App tip focus** | Catalog anti-dupe + Elite Map U5 backend |
 
 ### Grok (backend) — last done
 
-- `installModulePack` stamps company fields on success:  
-  - `catalogPackInstalledAt`  
-  - `catalogPackKeys`  
-  - `catalogPackLabel`  
-  - `catalogPackItemCount`  
-  - `catalogPackBusinessType`  
-- Helper: `hasCatalogPackInstalled(company)`  
-- Install response includes `catalogPackInstalledAt` for UI  
+- `installModulePack(id, { force })` — blocks second install with `code: 'already_installed'` unless `force: true`  
+- `catalogAlreadyInstalledForType(company, typeId)`  
+- Stamp fields still written on success  
+- **Elite Map Update 5** — backend vertical/catalog/trial reflected (~82% overall honest)  
 
 ### ChatGPT (frontend) — last done
 
@@ -30,17 +26,17 @@ Read with `docs/AI_DEVELOPMENT_PROTOCOL.md` and recent commits.
 
 ### Next for ChatGPT (frontend)
 
-- Read `company.catalogPackInstalledAt` to show “Pack installed” in ModuleSetupStep  
-- Vertical page titles + locked business type in Settings  
-- a11y / identity polish  
+- Handle `already_installed` / `requiresConfirm` in ModuleSetupStep (confirm → `force: true`)  
+- Show `catalogPackInstalledAt` state  
+- Locked business type in Settings  
+- Vertical page titles  
 
 ### Next for Grok (backend)
 
-- Idle unless human requests license server / trial bugs  
-- Optional later: prevent duplicate full re-install without confirm (data rule)  
+- Idle unless human requests license server or trial fixes  
 
 ### Blockers
 
 - None  
 
-Protocol: `docs/AI_DEVELOPMENT_PROTOCOL.md`
+Protocol: `docs/AI_DEVELOPMENT_PROTOCOL.md` · Elite: `docs/ELITE_MAP.md`

@@ -1,13 +1,13 @@
 # SA Invoice Pro — Elite Map
 
-**Update 4 · Motion research batch (realistic)**  
-**Date:** 15 December 2026  
+**Update 5 · Backend vertical + catalog + trial (Grok)**  
+**Date:** 16 December 2026  
 **App version baseline:** **6.83.x**  
-**Rule:** Score only work that exists in `main`. No empty commits. No inflated %.
+**Rule:** Score only work that exists on `main`. Backend commits use `grokbackend:` · frontend `chatgptfrontend:`.
 
 ---
 
-## 1. Executive scoreboard (Update 4)
+## 1. Executive scoreboard (Update 5)
 
 | Bucket | Items | Done | Partial | Open | Completion |
 |--------|------:|-----:|--------:|-----:|-----------:|
@@ -15,91 +15,81 @@
 | **B · Jobs / field** | 14 | 12 | 2 | 0 | **~93%** |
 | **C · Clients & POPIA** | 10 | 9 | 1 | 0 | **~95%** |
 | **D · Portal & cloud** | 10 | 7 | 3 | 0 | **~85%** |
-| **E · Platform & release** | 8 | 3 | 4 | 1 | **~62%** |
-| **F · Vertical depth** | 20 | 5 | 7 | 8 | **~42%** |
+| **E · Platform & release** | 8 | 4 | 3 | 1 | **~69%** |
+| **F · Vertical depth** | 20 | **12** | 6 | 2 | **~75%** |
 | **G · Books / team / ops** | 12 | 5 | 5 | 2 | **~62%** |
 | **H · UX motion & shell** | 10 | 8 | 2 | 0 | **~90%** |
-| **Elite Map total** | **96** | **59** | **26** | **11** | **~75%** |
+| **Elite Map total** | **96** | **67** | **24** | **5** | **~82%** |
 
-*Weighted ≈ (59 + 13) / 96 ≈ **75%**.*
-
-**Note vs Update 3 (~76%):** A was nudged **down** (invoice editor was simplified during a restore — fewer IT fields than the densest tip). H research expanded (named morph + WAAPI docs/helpers) without claiming list↔detail morph **wired**. Overall stays honest at **~75%**.
+*Weighted ≈ (67 + 12) / 96 ≈ **82%** — up from ~75% (U4), mainly from **F vertical backend** and platform data rules.*
 
 ---
 
-## 2. What actually landed since Update 3
+## 2. Backend delta since Update 4 (this agent)
 
-| Delivery | Evidence on `main` | Elite impact |
-|----------|-------------------|--------------|
-| View Transitions deep doc | `docs/VIEW_TRANSITIONS_API.md` | H research **Done** |
-| VT helpers (navigate, capability, names) | `src/lib/viewTransitions.js` | H Partial→stronger |
-| Named morph helpers (`morphName`, style helper) | same | H **helpers Done**; page wiring **not** Done |
-| WAAPI helpers | `src/lib/webAnimations.js` | H research **Done** |
-| Motion One / `motion@15` npm re-check | `docs/NAMED_MORPHS_WAAPI_MOTION_ONE.md` | Decision reconfirmed: **no dependency** |
-| Invoice outbound (job PDF + save webhooks) | `src/lib/invoiceOutbound.js` + InvoiceEdit import | A share path **Done** |
-| InvoiceEdit restore after incident | `src/pages/InvoiceEdit.jsx` | Editor **usable**; densest IT form fields **Partial** |
-| Portal magic-link retry | `src/lib/portalMagicLink.js` | D Partial (cloud still required) |
-| POPIA purge helper | `src/lib/popia.js` `purgeExpiredClients` | C helper **Done**; Privacy button **not** wired |
+| Delivery | Evidence | Elite impact |
+|----------|----------|--------------|
+| 7-day commercial trial | `ALPHA_TRIAL_DAYS = 7`, full trial path access | E / license |
+| Full trial path surface | `accessControl.js` `FULL_TRIAL_PATHS` / `isTrialActive` | E |
+| Independent vertical packs (20 types) | `src/verticals/packs.js` | **F** |
+| Apply + lock vertical | `applyVertical.js`, setup lock | **F** |
+| `businessTypeLocked` on company put | `businessTypeLockBackend.js` + `dbCore.saveCompany` | **F / E** |
+| Catalog install via `TYPE_PACK_MAP` | `moduleSetup.installModulePack` | **F** |
+| `catalogPackInstalledAt` stamp | company fields after install | **F** |
+| Duplicate install blocked unless `force: true` | `code: 'already_installed'` | **F** |
+| Dual-agent protocol + handoff | `AI_DEVELOPMENT_PROTOCOL.md`, `AI_HANDOFF.md` | Process |
 
----
-
-## 3. Motion stack decisions (locked)
-
-| Layer | Status |
-|-------|--------|
-| CSS utilities (`styles.motion.css`) | **In use** |
-| View Transitions (root) | **Helpers + CSS**; nav wiring still optional |
-| Named element morphs | **Helpers only** — list/detail pages not fully tagged |
-| WAAPI thin helpers | **Shipped** — optional call sites later |
-| npm `motion` / `@motionone/dom` | **Not added** (reconfirmed against npm 15.x / 10.x) |
-| Framer / GSAP | Out of pilot scope |
+**Not claimed:** every vertical has unique page code trees (shared desk + pack data is intentional). Frontend page-title wiring is **ChatGPT** scope.
 
 ---
 
-## 4. Module honesty notes
+## 3. Module honesty notes
 
-### A · Money — **~92%** (was ~96% on U3)
-- **Done:** multi-job bill, LinkedJobsPanel path, account refs, job PDF share helper, invoice webhooks on save.
-- **Partial:** InvoiceEdit is complete enough for pilot but not every prior IT-only field from the densest historical tip; Payments Paystack depth unchanged.
+### F · Vertical depth — **~75%** (was ~42%)
+- **Done (backend):** packs for all 20 types; nav label data; setup merge; catalog map install; lock on company; install stamp + anti-dupe.  
+- **Partial:** some verticals rely on shared tickets/products UI (frontend labels); catalog content richness varies by `*Catalog.js`.  
+- **Open:** deeper per-vertical document templates beyond existing stubs.
 
-### B · Jobs — **~93%**
-- Unchanged: machine, print, approval, refs strong; photos desk + offline queue still Partial.
+### E · Platform — **~69%** (was ~62%)
+- **Up:** trial length + access rules + company lock enforcement.  
+- **Still open:** CI packaging honesty gate for “stable release” language.
 
-### C · POPIA — **~95%**
-- Purge **helper** exists; Privacy UI “Run purge” button still open → keeps one Partial.
-
-### D · Portal — **~85%**
-- Retry + portal.access webhook real; PIN always-on still cloud-dependent.
-
-### H · Motion — **~90%**
-- Orb, CSS motion, VT/WAAPI/Motion One research: Done.
-- **Partial:** traditional layout toolbar parity; named morph **page wiring**.
-
-### E · Platform — **~62%**
-- Still the honest gate: CI packaging on tip before “stable release” language.
+### A–D, G, H
+- Unchanged scores from U4 unless ChatGPT lands UI work (not counted here).
 
 ---
 
-## 5. Near-term board (only real next work)
+## 4. Backend contracts (stable for frontend)
 
-| Pri | Item | Why it’s next |
-|-----|------|----------------|
-| **P0** | CI e2e + APK green on tip | Release honesty |
-| **P1** | Privacy UI → call `purgeExpiredClients` | Helper is useless until operable |
-| **P1** | Optional: `navigateWithTransition` on shell links | Uses existing helper |
-| **P2** | Optional: `morphName('inv', id)` on list + edit header | Named morph technique demo |
-| **P2** | Offline queue badge on `/field` | Field trust |
-| **P3** | Paystack webhook depth | Payments Partial |
+| Field / API | Meaning |
+|-------------|--------|
+| `company.businessType` | Active vertical id |
+| `company.businessTypeLocked` | Setup completed; type must not change |
+| `company.catalogPackInstalledAt` | ISO time of last successful pack install |
+| `company.catalogPackKeys` | Keys installed |
+| `installModulePack(id)` | Install; returns `already_installed` without `force` |
+| `installModulePack(id, { force: true })` | Re-run (may duplicate preset rows) |
+| `hasCatalogPackInstalled(company)` | Boolean helper |
+
+---
+
+## 5. Near-term board
+
+| Pri | Owner | Item |
+|-----|--------|------|
+| **P0** | Shared | CI e2e + APK green on tip |
+| **P1** | ChatGPT | UI: pack already installed / force confirm; locked type in Settings |
+| **P1** | ChatGPT | Vertical page titles from pack labels |
+| **P2** | Grok | Only if human asks: license server / trial bugs |
+| **P2** | ChatGPT | Privacy UI → purge helper |
 
 ---
 
 ## 6. Explicit non-claims
 
-- No “+2000 updates” vanity  
-- No Motion One install  
 - No Elite 100%  
-- No Android VT guarantee  
-- No empty roadmap-only commits in this update — code + docs paths listed above  
+- No fake “2000 updates”  
+- Frontend a11y / Android UX not scored up until `chatgptfrontend:` commits exist  
 
 ---
 
