@@ -190,6 +190,18 @@ export function hasCatalogPackInstalled(company) {
 }
 
 /**
+ * True when company already installed a catalog for the same business type.
+ * @param {object|null|undefined} company
+ * @param {string} businessTypeId
+ */
+export function catalogAlreadyInstalledForType(company, businessTypeId) {
+  if (!hasCatalogPackInstalled(company)) return false
+  const installedType = company.catalogPackBusinessType || company.businessType
+  if (!installedType) return true
+  return String(installedType) === String(getBusinessType(businessTypeId).id)
+}
+
+/**
  * Persist install stamp on the active company (backend record for UI).
  * Does not change businessType / lock fields.
  */
@@ -214,21 +226,45 @@ async function stampCompanyCatalogInstall({ businessTypeId, packKeys, label, ite
 
 /**
  * Install all catalog packs mapped to this business type.
- * Uses TYPE_PACK_MAP so agriculture, logistics, etc. work — not only MODULE_SETUP keys.
- * On success, stamps company.catalogPackInstalledAt (+ keys/label/count).
+ *
+ * @param {string} businessTypeId
+ * @param {{ force?: boolean }} [opts] force=true re-runs pack even if already stamped (may duplicate preset rows)
  */
-export async function installModulePack(businessTypeId) {
+export async function installModulePack(businessTypeId, opts = {}) {
+  const { force = false } = opts
   const type = getBusinessType(businessTypeId)
   const keys = catalogPackKeysForType(type.id)
   if (!keys.length) {
     return {
       ok: false,
       n: 0,
+      code: 'no_pack',
       message: type.id === 'other'
         ? 'General business has no preset catalog — add products and services manually'
         : 'No catalog pack for this type yet — desk still works with manual products',
     }
   }
+
+  let company = null
+  try {
+    company = await db.getCompany()
+  } catch {}
+
+  if (!force && catalogAlreadyInstalledForType(company, type.id)) {
+    return {
+      ok: false,
+      n: 0,
+      code: 'already_installed',
+      requiresConfirm: true,
+      message:
+        'Catalog pack already installed for this business type. Pass force: true only if you intend to add another full preset set (may create duplicates).',
+      packKeys: company?.catalogPackKeys || keys,
+      label: company?.catalogPackLabel || keys.join(', '),
+      catalogPackInstalledAt: company?.catalogPackInstalledAt || null,
+      companyId: company?.id || null,
+    }
+  }
+
   let n = 0
   const labels = []
   for (const key of keys) {
@@ -239,9 +275,9 @@ export async function installModulePack(businessTypeId) {
   }
   const label = labels.join(' + ') || keys.join(', ')
   const ok = n > 0
-  let company = null
+  let stamped = null
   if (ok) {
-    company = await stampCompanyCatalogInstall({
+    stamped = await stampCompanyCatalogInstall({
       businessTypeId: type.id,
       packKeys: keys,
       label,
@@ -253,8 +289,9 @@ export async function installModulePack(businessTypeId) {
     n,
     label,
     packKeys: keys,
-    catalogPackInstalledAt: company?.catalogPackInstalledAt || (ok ? new Date().toISOString() : null),
-    companyId: company?.id || null,
+    forced: !!force,
+    catalogPackInstalledAt: stamped?.catalogPackInstalledAt || (ok ? new Date().toISOString() : null),
+    companyId: stamped?.id || company?.id || null,
   }
 }
 
