@@ -10,33 +10,57 @@ Read with `docs/AI_DEVELOPMENT_PROTOCOL.md` and recent commits.
 | Field | Value |
 |-------|--------|
 | **Last updated** | 2026-12-16 |
-| **Updated by** | Grok (`grokbackend`) |
-| **App tip focus** | Catalog anti-dupe + Elite Map U5 backend |
+| **Updated by** | ChatGPT (`chatgptfrontend`) |
+| **Branch** | `chatgptfrontend/accessibility-ci-recovery-2026-12-16` |
+| **PR** | [#49 — CI recovery + accessibility and workspace lock](https://github.com/dexter187gold/sa-invoice-pro/pull/49) |
+| **Base SHA** | `8dc86dff4e4f20f0df078acbe106d3e3703cb60c` |
+| **Latest branch SHA** | `8a0f71b9bc0830157e269bae56703a0a7170f9e3` |
+| **Status** | Code changes committed to branch; Actions results not yet visible/verified |
 
 ### Grok (backend) — last done
 
-- `installModulePack(id, { force })` — blocks second install with `code: 'already_installed'` unless `force: true`  
-- `catalogAlreadyInstalledForType(company, typeId)`  
-- Stamp fields still written on success  
-- **Elite Map Update 5** — backend vertical/catalog/trial reflected (~82% overall honest)  
+- `installModulePack(id, { force })` blocks duplicate installation unless confirmed.
+- `catalogAlreadyInstalledForType(company, typeId)` and company install stamps are in place.
+- Elite Map Update 5 is the last backend status; no backend changes made in this frontend session.
 
 ### ChatGPT (frontend) — last done
 
-- _(fill on next `chatgptfrontend:` commit)_  
+- Restored `recordConsent` and `downloadJson` exports in `src/lib/popia.js`.
+- Restored `applyPendingPaystackReturn` export expected by app boot. Browser return URLs are now treated as untrusted: they do not mark invoices paid; only a server-verified Paystack webhook should update payment state. Pending browser refs are not replayed as paid.
+- Replaced inactivity sign-out with a persisted workspace lock. Manual lock and auto-lock keep the session, licence and workspace intact; unlock supports local account-password verification or the device platform-authenticator flow.
+- Added a dedicated lock screen with focus containment, inert background, accessible password controls and reduced-motion handling.
+- Strengthened WebAuthn platform-authenticator verification by checking challenge, origin, RP ID hash, user-verification flags and ES256 signature against the stored public key.
+- Added a global accessibility layer: visible focus rings, skip-to-content link, reduced-motion support, contrast preferences, 48dp mobile controls, and system font scaling support.
+- Added an Alt+M keyboard alternative for the orb's main menu and a live status announcement for gesture hints.
+- Preserved the existing emerald/glass identity; no visual rebrand.
+
+### CI investigation
+
+- Current `main` tip at session start: `8dc86dff4e4f20f0df078acbe106d3e3703cb60c`.
+- Two failures on that tip: Deploy Cloudflare Worker run `49795620006`; e2e-smoke run `49795620073`.
+- CI guard reported four missing exports: `recordConsent` (two consumers), `downloadJson`, and `applyPendingPaystackReturn`. Unit tests, Vite build, Playwright E2E, Worker bundle and deploy were skipped.
+- Audit of the previous nine backend commits found repeated failures in Cloudflare and E2E, with Android APK and Windows desktop workflows also failing at the same CI guard/build preflight. The Android and Windows logs show the same guard failure before packaging, not an SDK/Rust failure.
+- Do not claim green checks: no new workflow runs or passing statuses were returned for the PR branch during this session. The repository Actions status still needs verification after the PR's checks trigger.
 
 ### Next for ChatGPT (frontend)
 
-- Handle `already_installed` / `requiresConfirm` in ModuleSetupStep (confirm → `force: true`)  
-- Show `catalogPackInstalledAt` state  
-- Locked business type in Settings  
-- Vertical page titles  
+1. Verify PR #49 Actions checks; inspect fresh logs. Fix any remaining export/version/build errors before merge.
+2. Once CI runs on the corrected SHA, verify unit tests, production build, E2E, Worker dry-run/deploy, Android APK and Windows package independently.
+3. Run Android Accessibility Scanner and TalkBack checks on a real Android device; test 48dp targets, largest system font, contrast, screen rotation, reduced motion, keyboard and Switch Access.
+4. Test platform-authenticator setup/unlock on Android Chrome and supported desktop browsers; test password fallback, cancelled prompt, stale credential, offline and sign-out paths.
+5. Finish catalog install UI (`already_installed` / explicit `force: true` confirmation), locked business type Settings state and vertical page titles.
+6. Audit permission prompts feature-by-feature; no permission prompts at registration or app startup.
+7. Revisit payment return UX only with a server-side Paystack verification endpoint; never mark invoices paid from query parameters or local pending references.
 
 ### Next for Grok (backend)
 
-- Idle unless human requests license server or trial fixes  
+- No backend changes requested in this session. If redirect-based Paystack status updates are required, expose a server-side transaction-verification contract and keep webhook signature verification authoritative.
 
-### Blockers
+### Blockers / cautions
 
-- None  
+- PR checks have not yet been observed as started or completed; current status is unverified, not green.
+- Browser WebAuthn uses the device platform authenticator (Android may offer biometrics or screen-lock credential); it is not a direct native `BiometricPrompt` integration.
+- The app-level lock protects against casual access to an already-open workspace; it is not a substitute for Android device encryption or server-side account security.
+- Physical Android testing is still required before claiming device compatibility.
 
 Protocol: `docs/AI_DEVELOPMENT_PROTOCOL.md` · Elite: `docs/ELITE_MAP.md`
