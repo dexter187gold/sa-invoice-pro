@@ -1,7 +1,7 @@
 import { getVerticalPack } from '../verticals/packs.js'
 /** Module-specific onboarding steps for completed SME verticals */
 import { getBusinessType } from './businessTypes.js'
-import { CATALOG_PACKS } from './installCatalogPacks.js'
+import { CATALOG_PACKS, TYPE_PACK_MAP, packsForBusiness } from './installCatalogPacks.js'
 
 export const MODULE_SETUP = {
   it_msp: {
@@ -155,13 +155,25 @@ export const MODULE_SETUP = {
   },
 }
 
+/** Resolve catalog pack keys for a business type (TYPE_PACK_MAP is source of truth). */
+export function catalogPackKeysForType(businessTypeId) {
+  const type = getBusinessType(businessTypeId)
+  const fromMap = packsForBusiness(type)
+  if (fromMap.length) return fromMap
+  const legacyKey = type.id === 'beauty' ? 'health_beauty' : type.id === 'it_msp' ? 'it' : type.id
+  if (CATALOG_PACKS[legacyKey]) return [legacyKey]
+  return []
+}
+
 export function moduleSetupForType(businessTypeId) {
   const type = getBusinessType(businessTypeId)
   const id = type.id === 'beauty' ? 'health_beauty' : type.id
   const legacy = MODULE_SETUP[id] || MODULE_SETUP[type.id] || null
   const pack = getVerticalPack(type.id)
+  const packKeys = catalogPackKeysForType(type.id)
   return {
-    packKey: legacy?.packKey || (type.id === 'beauty' ? 'health_beauty' : type.id),
+    packKey: packKeys[0] || legacy?.packKey || null,
+    packKeys,
     title: pack.setupTitle || legacy?.title || type.label,
     intro: pack.setupIntro || legacy?.intro || type.desc,
     checklist: pack.checklist || legacy?.checklist || [],
@@ -171,11 +183,36 @@ export function moduleSetupForType(businessTypeId) {
   }
 }
 
+/**
+ * Install all catalog packs mapped to this business type.
+ * Uses TYPE_PACK_MAP so agriculture, logistics, etc. work — not only MODULE_SETUP keys.
+ */
 export async function installModulePack(businessTypeId) {
-  const setup = moduleSetupForType(businessTypeId)
-  if (!setup?.packKey || !CATALOG_PACKS[setup.packKey]) {
-    return { ok: false, n: 0, message: 'No catalog pack for this type yet — desk still works with manual products' }
+  const type = getBusinessType(businessTypeId)
+  const keys = catalogPackKeysForType(type.id)
+  if (!keys.length) {
+    return {
+      ok: false,
+      n: 0,
+      message: type.id === 'other'
+        ? 'General business has no preset catalog — add products and services manually'
+        : 'No catalog pack for this type yet — desk still works with manual products',
+    }
   }
-  const n = await CATALOG_PACKS[setup.packKey].run()
-  return { ok: true, n, label: CATALOG_PACKS[setup.packKey].label }
+  let n = 0
+  const labels = []
+  for (const key of keys) {
+    const entry = CATALOG_PACKS[key]
+    if (!entry?.run) continue
+    n += (await entry.run()) || 0
+    labels.push(entry.label || key)
+  }
+  return {
+    ok: n > 0,
+    n,
+    label: labels.join(' + ') || keys.join(', '),
+    packKeys: keys,
+  }
 }
+
+export { TYPE_PACK_MAP, CATALOG_PACKS }
