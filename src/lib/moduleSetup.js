@@ -2,6 +2,7 @@ import { getVerticalPack } from '../verticals/packs.js'
 /** Module-specific onboarding steps for completed SME verticals */
 import { getBusinessType } from './businessTypes.js'
 import { CATALOG_PACKS, TYPE_PACK_MAP, packsForBusiness } from './installCatalogPacks.js'
+import * as db from './db.js'
 
 export const MODULE_SETUP = {
   it_msp: {
@@ -183,9 +184,38 @@ export function moduleSetupForType(businessTypeId) {
   }
 }
 
+/** @param {object|null|undefined} company */
+export function hasCatalogPackInstalled(company) {
+  return !!(company && company.catalogPackInstalledAt)
+}
+
+/**
+ * Persist install stamp on the active company (backend record for UI).
+ * Does not change businessType / lock fields.
+ */
+async function stampCompanyCatalogInstall({ businessTypeId, packKeys, label, itemCount }) {
+  try {
+    const existing = await db.getCompany()
+    if (!existing) return null
+    const stamp = {
+      id: existing.id,
+      catalogPackInstalledAt: new Date().toISOString(),
+      catalogPackKeys: packKeys,
+      catalogPackLabel: label,
+      catalogPackItemCount: itemCount,
+      catalogPackBusinessType: businessTypeId,
+    }
+    return await db.saveCompany(stamp)
+  } catch (e) {
+    console.warn('[moduleSetup] catalog stamp failed', e)
+    return null
+  }
+}
+
 /**
  * Install all catalog packs mapped to this business type.
  * Uses TYPE_PACK_MAP so agriculture, logistics, etc. work — not only MODULE_SETUP keys.
+ * On success, stamps company.catalogPackInstalledAt (+ keys/label/count).
  */
 export async function installModulePack(businessTypeId) {
   const type = getBusinessType(businessTypeId)
@@ -207,11 +237,24 @@ export async function installModulePack(businessTypeId) {
     n += (await entry.run()) || 0
     labels.push(entry.label || key)
   }
+  const label = labels.join(' + ') || keys.join(', ')
+  const ok = n > 0
+  let company = null
+  if (ok) {
+    company = await stampCompanyCatalogInstall({
+      businessTypeId: type.id,
+      packKeys: keys,
+      label,
+      itemCount: n,
+    })
+  }
   return {
-    ok: n > 0,
+    ok,
     n,
-    label: labels.join(' + ') || keys.join(', '),
+    label,
     packKeys: keys,
+    catalogPackInstalledAt: company?.catalogPackInstalledAt || (ok ? new Date().toISOString() : null),
+    companyId: company?.id || null,
   }
 }
 
