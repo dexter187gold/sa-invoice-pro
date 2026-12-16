@@ -170,7 +170,7 @@ export function AppProvider({ children }) {
   }, [ready, toast])
 
   useEffect(() => {
-    if (!ready || !user) return
+    if (!ready || !user || locked) return
     let timer
     let expired = false
     let lastActivityAt = Date.now()
@@ -203,7 +203,7 @@ export function AppProvider({ children }) {
       window.removeEventListener('sa-auto-lock-updated', resetTimer)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [ready, user?.id, user?.email, toast])
+  }, [ready, user?.id, user?.email, locked, toast])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
