@@ -46,3 +46,17 @@
 grokbackend: enforce businessTypeLocked on company put
 chatgptfrontend: a11y focus rings and 16px body on mobile setup
 ```
+
+
+## Shared operating protocol
+
+The detailed two-way workflow is now defined in [`AI_DEVELOPMENT_PROTOCOL.md`](AI_DEVELOPMENT_PROTOCOL.md). Both agents must read it before work. The supporting handover, verified API contract register, integration status, test status, Android accessibility standard and screenshot-capture rules are:
+
+- [`AI_HANDOVER.md`](AI_HANDOVER.md)
+- [`API_CONTRACTS.md`](API_CONTRACTS.md)
+- [`INTEGRATION_STATUS.md`](INTEGRATION_STATUS.md)
+- [`TEST_STATUS.md`](TEST_STATUS.md)
+- [`FRONTEND_ACCESSIBILITY_ANDROID.md`](FRONTEND_ACCESSIBILITY_ANDROID.md)
+- [`FRONTEND_MARKETING_CAPTURE.md`](FRONTEND_MARKETING_CAPTURE.md)
+
+GitHub commits and pull-request comments are the handover channel. Each agent must inspect the other agent's latest commits before touching shared areas and acknowledge cross-layer handovers in the PR conversation.
