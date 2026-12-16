@@ -135,7 +135,7 @@ export function recordConsent(options = {}) {
 
 /** Download a JSON data pack without leaking an object URL after use. */
 export function downloadJson(filename, data) {
-  const safeName = String(filename || 'sa-invoice-pro-export.json').replace(/[\\/\\0-\\x1f]/g, '-').slice(0, 180)
+  const safeName = String(filename || 'sa-invoice-pro-export.json').replaceAll('/', '-').replaceAll(String.fromCharCode(92), '-').replaceAll(String.fromCharCode(0), '').slice(0, 180)
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
