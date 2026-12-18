@@ -1,0 +1,49 @@
+name: CI Quality Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Validate source, exports and version contract
+        run: node scripts/ci-guard.mjs
+      - name: Unit and regression tests
+        run: npm run test:unit
+      - name: Production web build
+        run: npm run build
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end workflow smoke tests
+        run: npm run test:e2e
+        env:
+          CI: true
+      - name: Python licence security regressions
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install Flask pytest
+          python -m pytest -q tests/test_license*.py
+      - name: Validate Cloudflare Worker bundle
+        run: npx wrangler@4 deploy --dry-run
