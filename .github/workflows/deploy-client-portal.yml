@@ -1,21 +1,22 @@
 name: Deploy Customer Client Portal
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI Quality Gate"]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'client-portal/**'
-      - '.github/workflows/deploy-client-portal.yml'
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   deploy-client-portal:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
