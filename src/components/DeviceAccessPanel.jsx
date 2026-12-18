@@ -55,7 +55,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
           onClick={async () => {
             setBioBusy(true)
             try {
-              const next = await setupBiometric(userLabel || 'SA Invoice Pro')
+              const next = await setupBiometric(userLabel || 'SA Invoice Pro user')
               setBioPrefs(next)
               toast?.('Device authentication enabled on this device', 'success')
             } catch (e) {
@@ -76,7 +76,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
               onClick={async () => {
                 setBioBusy(true)
                 try {
-                  await verifyBiometric()
+                  await verifyBiometric(userLabel || 'SA Invoice Pro user')
                   toast?.('Device authentication check OK', 'success')
                 } catch (e) {
                   toast?.(e?.message || 'Check failed', 'error')
