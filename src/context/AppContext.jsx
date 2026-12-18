@@ -185,7 +185,7 @@ export function AppProvider({ children }) {
       if (expired) return
       lastActivityAt = Date.now()
       clearTimeout(timer)
-      timer = setTimeout(signOutForInactivity, getAutoLockMs(user))
+      timer = setTimeout(lockForInactivity, getAutoLockMs(user))
     }
     const activityEvents = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'click']
     activityEvents.forEach((eventName) => window.addEventListener(eventName, resetTimer, { passive: true }))
