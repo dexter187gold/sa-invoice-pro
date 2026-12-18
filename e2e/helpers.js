@@ -183,16 +183,30 @@ export async function seedIndexedDbCompany(page) {
           }
         }
       }
+      req.onblocked = () => reject(new Error('IndexedDB seed open was blocked by another connection'))
       req.onsuccess = () => {
         const db = req.result
         if (!db.objectStoreNames.contains('company')) {
+          db.close()
           resolve()
           return
         }
         const tx = db.transaction('company', 'readwrite')
         tx.objectStore('company').put(company)
-        tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error)
+        tx.oncomplete = () => {
+          db.close()
+          resolve()
+        }
+        tx.onerror = () => {
+          const error = tx.error
+          db.close()
+          reject(error)
+        }
+        tx.onabort = () => {
+          const error = tx.error || new Error('IndexedDB company seed transaction aborted')
+          db.close()
+          reject(error)
+        }
       }
     })
   })
