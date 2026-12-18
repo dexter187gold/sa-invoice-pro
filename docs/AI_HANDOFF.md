@@ -77,4 +77,15 @@ Read with `docs/AI_DEVELOPMENT_PROTOCOL.md` and recent commits.
 - App-level lock protects casual access to an already-open workspace; it is not a substitute for Android device encryption or server-side account security.
 - Physical Android testing is still required before claiming device compatibility.
 
+
+### Communication contract — scope and backend relevance
+
+For every development handoff or status update, explicitly classify the requested change as frontend/UI, backend/API, data/schema, infrastructure/deployment, or mixed. State the evidence and the affected files/services. Do not infer backend work from a UI symptom alone.
+
+- A frontend-only change to navigation, layout, styling, accessibility, or client-side preference storage does not request a backend schema, API, licence-server, database-service, or portal API change unless a concrete dependency is identified.
+- Preserve existing entitlement and access-control contracts when changing navigation. A missing menu entry is first checked against the route registry and client-side access rules before proposing backend work.
+- If backend relevance is uncertain, state what was inspected, what remains unverified, and the specific evidence that would justify involving the backend.
+- Keep the handoff aligned across ChatGPT, Grok and human contributors: scope, files/services touched, tests run, exact commit SHA, CI/deployment status, blockers, and next owner/action.
+- Never describe a commit as deployed or visible in production solely because it is merged. Verify the production deployment and SHA separately.
+
 Protocol: `docs/AI_DEVELOPMENT_PROTOCOL.md` · Elite: `docs/ELITE_MAP.md`
