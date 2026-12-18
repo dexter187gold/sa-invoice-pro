@@ -51,6 +51,7 @@ function StatusPill({ status }) {
 export default function Portal() {
   const location = useLocation()
   const params = useParams()
+  const routeToken = params.token || String(params['*'] || '').split('/')[0] || ''
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -83,7 +84,7 @@ export default function Portal() {
           return
         }
         const qs = new URLSearchParams(location.search)
-        const token = qs.get('token') || params.token || localStorage.getItem('sa_portal_token') || ''
+        const token = qs.get('token') || routeToken || localStorage.getItem('sa_portal_token') || ''
         if (!token) {
           if (alive) setError('Open a portal link from your service provider to view this page.')
           return
@@ -111,9 +112,9 @@ export default function Portal() {
       }
     })()
     return () => { alive = false }
-  }, [location.search, params.token])
+  }, [location.search, routeToken])
 
-  const inviteToken = new URLSearchParams(location.search).get('token') || params.token || localStorage.getItem('sa_portal_token') || ''
+  const inviteToken = new URLSearchParams(location.search).get('token') || routeToken || localStorage.getItem('sa_portal_token') || ''
   const ticketsRaw = data?.tickets || data?.jobs || data?.workspace?.tickets || []
   const tickets = (ticketsRaw || []).filter((t) => !(t?.portalRemoved === true || t?.portalVisible === false))
   const invoicesRaw = data?.invoices || data?.workspace?.invoices || []
