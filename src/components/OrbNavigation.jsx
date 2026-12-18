@@ -15,7 +15,14 @@ const CATEGORIES = [
   { id: 'settings', label: 'Settings & Administration', icon: '⚙', description: 'Workspace, security and support', paths: ['/settings', '/privacy', '/owner-console', '/owner-recovery', '/license', '/support', '/about'] },
 ]
 
-const DOUBLE_TAP_MS = 340
+// Supplemental routes stay local to the orb: no global sidebar or backend contract changes.
+const CATEGORY_FALLBACKS = {
+  '/employees': { to: '/employees', label: 'Employees', icon: '👥' },
+  '/branches': { to: '/branches', label: 'Branches', icon: '🏢' },
+  '/sms': { to: '/sms', label: 'SMS gateway', icon: '📨' },
+  '/payroll': { to: '/payroll', label: 'Payroll', icon: '💼' },
+  '/owner-recovery': { to: '/owner-recovery', label: 'Owner recovery', icon: '🛡️' },
+}
 
 function readNavigationStyle() {
   try {
@@ -59,7 +66,12 @@ export default function OrbNavigation({ accessStatus, isOwner = false, navigatio
   const categories = useMemo(() => CATEGORIES.map((category) => ({
     ...category,
     items: category.paths
-      .map((path) => visibleItems.find((item) => item.to === path))
+      .map((path) => {
+        const registered = visibleItems.find((item) => item.to === path)
+        if (registered) return registered
+        const fallback = CATEGORY_FALLBACKS[path]
+        return fallback && canAccessPath(path, accessStatus, isOwner) ? fallback : null
+      })
       .filter((item, index, all) => item && all.findIndex((entry) => entry.to === item.to) === index),
   })).filter((category) => category.items.length), [visibleItems])
   const selected = categories.find((category) => category.id === activeCategory)
