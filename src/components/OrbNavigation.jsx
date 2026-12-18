@@ -1,273 +1,187 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import React, { useEffect, useMemo, useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
 import AppLogo from './AppLogo'
 import { ROOT_NAV } from './shellNav'
 import { canAccessPath } from '../lib/accessControl'
 
-const LEFT = [
-  { to: '/invoices/new', label: 'New invoice', icon: '＋' },
-  { to: '/invoices', label: 'Invoices', icon: '▤' },
-  { to: '/clients', label: 'Clients', icon: '♙' },
-  { to: '/tickets', label: 'Job cards', icon: '⚒' },
-  { to: '/quotes', label: 'Quotes', icon: '▧' },
-]
-const RIGHT = [
-  { to: '/payments', label: 'Payments', icon: 'R' },
-  { to: '/expenses', label: 'Expenses', icon: '↗' },
-  { to: '/inbox', label: 'Inbox', icon: '✉' },
-  { to: '/reports', label: 'Reports', icon: '▥' },
-  { to: '/settings', label: 'Settings', icon: '⚙' },
+const CATEGORIES = [
+  { id: 'overview', label: 'Overview', icon: '⌂', description: 'Your workspace at a glance', paths: ['/', '/dashboard'] },
+  { id: 'invoicing', label: 'Invoicing & Quotes', icon: '▤', description: 'Create, send and manage documents', paths: ['/invoices', '/invoices/new', '/quotes', '/quotes/new', '/recurring', '/bank'] },
+  { id: 'clients', label: 'Clients & Portals', icon: '♙', description: 'Customer records and portal access', paths: ['/clients', '/portal-admin', '/inbox'] },
+  { id: 'jobs', label: 'Jobs & Tickets', icon: '⚒', description: 'Job cards, technicians and services', paths: ['/tickets', '/tickets/bill', '/field', '/products'] },
+  { id: 'finance', label: 'Payments & Finance', icon: 'R', description: 'Money in, expenses and accounts', paths: ['/payments', '/expenses', '/accounting', '/payroll', '/employees', '/branches'] },
+  { id: 'communications', label: 'Communications', icon: '✉', description: 'Customer messages and follow-ups', paths: ['/inbox', '/wa-chase', '/wa-templates', '/sms'] },
+  { id: 'insights', label: 'Reports & Documents', icon: '▥', description: 'Business insights and files', paths: ['/reports', '/documents', '/content-studio'] },
+  { id: 'settings', label: 'Settings & Administration', icon: '⚙', description: 'Workspace, security and support', paths: ['/settings', '/privacy', '/owner-console', '/owner-recovery', '/license', '/support', '/about'] },
 ]
 
 const DOUBLE_TAP_MS = 340
 
-export default function OrbNavigation({ accessStatus, isOwner = false }) {
-  // Always start collapsed — login, signup, refresh, cold load
-  const [flowOpen, setFlowOpen] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [gestureHint, setGestureHint] = useState('')
-  const touch = useRef(null)
-  const clickTimer = useRef(null)
-  const lastTapAt = useRef(0)
-  const suppressClick = useRef(false)
-  const nav = useNavigate()
-  const location = useLocation()
-
-  const collapseAll = () => {
-    setMenuOpen(false)
-    setFlowOpen(false)
+function readNavigationStyle() {
+  try {
+    const value = JSON.parse(localStorage.getItem('sa_nav_prefs') || '{}').navigationStyle
+    return value === 'smart-dock' ? 'smart-dock' : 'command-hub'
+  } catch {
+    return 'command-hub'
   }
+}
 
-  // Route change, refresh, login/signup: hide side icons + menu
+export default function OrbNavigation({ accessStatus, isOwner = false, navigationStyle = 'command-hub' }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [activeCategory, setActiveCategory] = useState(null)
+  const [gestureHint, setGestureHint] = useState('')
+  const [style, setStyle] = useState(() => navigationStyle || readNavigationStyle())
+  const touch = React.useRef(null)
+  const nav = useLocation()
+
+  useEffect(() => setStyle(navigationStyle || readNavigationStyle()), [navigationStyle])
   useEffect(() => {
-    collapseAll()
-  }, [location.pathname, location.search])
+    setMenuOpen(false)
+    setActiveCategory(null)
+    setGestureHint('')
+  }, [nav.pathname, nav.search])
 
   useEffect(() => {
-    const onPageShow = () => collapseAll()
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        // Do not force-close mid-session; only ensure we never restore an open state from bfcache
-      }
-    }
+    const onPrefs = (event) => setStyle(event.detail?.navigationStyle === 'smart-dock' ? 'smart-dock' : 'command-hub')
+    window.addEventListener('sa-nav-prefs', onPrefs)
+    const onPageShow = () => { setMenuOpen(false); setActiveCategory(null) }
     window.addEventListener('pageshow', onPageShow)
-    document.addEventListener('visibilitychange', onVisible)
     return () => {
+      window.removeEventListener('sa-nav-prefs', onPrefs)
       window.removeEventListener('pageshow', onPageShow)
-      document.removeEventListener('visibilitychange', onVisible)
-      if (clickTimer.current) window.clearTimeout(clickTimer.current)
     }
   }, [])
 
-  const menuItems = ROOT_NAV.filter((item) =>
-    item.to !== '/dev-portal' && canAccessPath(item.to, accessStatus, isOwner),
+  const visibleItems = useMemo(
+    () => ROOT_NAV.filter((item) => item.to !== '/dev-portal' && canAccessPath(item.to, accessStatus, isOwner)),
+    [accessStatus, isOwner],
   )
+  const categories = useMemo(() => CATEGORIES.map((category) => ({
+    ...category,
+    items: category.paths
+      .map((path) => visibleItems.find((item) => item.to === path))
+      .filter((item, index, all) => item && all.findIndex((entry) => entry.to === item.to) === index),
+  })).filter((category) => category.items.length), [visibleItems])
+  const selected = categories.find((category) => category.id === activeCategory)
 
-  useEffect(() => {
-    if (!menuOpen) return undefined
-    const previousOverflow = document.body.style.overflow
-    const previousOverscroll = document.body.style.overscrollBehavior
-    document.body.style.overflow = 'hidden'
-    document.body.style.overscrollBehavior = 'none'
-    return () => {
-      document.body.style.overflow = previousOverflow
-      document.body.style.overscrollBehavior = previousOverscroll
-    }
-  }, [menuOpen])
+  const openMenu = () => {
+    setMenuOpen(true)
+    setActiveCategory(null)
+    setGestureHint('')
+  }
+  const closeMenu = () => {
+    setMenuOpen(false)
+    setActiveCategory(null)
+    setGestureHint('')
+  }
+  const toggleMenu = () => menuOpen ? closeMenu() : openMenu()
 
   const start = (event) => {
     const point = event.touches?.[0]
-    if (!point) return
-    touch.current = { x: point.clientX, y: point.clientY, time: Date.now() }
-    suppressClick.current = false
+    if (point) touch.current = { x: point.clientX, y: point.clientY, time: Date.now() }
   }
-
   const end = (event) => {
     if (!touch.current) return
-    const point = event.changedTouches?.[0]
     const origin = touch.current
     touch.current = null
-    if (!point) return
+    const point = event.changedTouches?.[0]
+    if (!point || Date.now() - origin.time > 900) return
     const dx = point.clientX - origin.x
     const dy = point.clientY - origin.y
-    if (Date.now() - origin.time > 900 || Math.max(Math.abs(dx), Math.abs(dy)) < 48) return
-    suppressClick.current = true
-    if (Math.abs(dy) > Math.abs(dx) * 1.15) {
-      if (dy < -48) {
-        // Swipe up → main menu (same as double-tap)
-        setFlowOpen(false)
-        setMenuOpen(true)
-        setGestureHint('Main menu')
-      } else {
-        collapseAll()
-        setGestureHint('Navigation hidden')
-      }
-    } else if (Math.abs(dx) >= 58) {
-      setMenuOpen(false)
-      setFlowOpen(false)
-      const destination = dx < 0 ? '/invoices/new' : '/tickets'
-      setGestureHint(dx < 0 ? 'New invoice' : 'Create job card')
-      nav(destination)
+    if (Math.abs(dy) > Math.abs(dx) * 1.15 && dy < -48) {
+      openMenu()
+      setGestureHint('Navigation opened')
+    } else if (Math.abs(dy) > Math.abs(dx) * 1.15 && dy > 48) {
+      closeMenu()
     }
-    window.setTimeout(() => { suppressClick.current = false; setGestureHint('') }, 650)
   }
-
-  /** Single tap/click → expand or hide left/right shortcut icons */
-  const toggleFlow = () => {
-    setMenuOpen(false)
-    setFlowOpen((value) => !value)
-    setGestureHint('')
-  }
-
-  /** Double tap/click → open or close the full orb menu */
-  const toggleMenu = () => {
-    if (clickTimer.current) {
-      window.clearTimeout(clickTimer.current)
-      clickTimer.current = null
-    }
-    setFlowOpen(false)
-    setMenuOpen((value) => !value)
-    setGestureHint('')
-  }
-
-  const handleClick = (event) => {
-    if (suppressClick.current) return
-    event.preventDefault?.()
-
-    // Prefer event.detail for mouse double-clicks; also track timing for touch
-    const now = Date.now()
-    const isDoubleByDetail = event.detail > 1
-    const isDoubleByTiming = now - lastTapAt.current > 0 && now - lastTapAt.current < DOUBLE_TAP_MS
-
-    if (isDoubleByDetail || isDoubleByTiming) {
-      lastTapAt.current = 0
-      toggleMenu()
-      return
-    }
-
-    lastTapAt.current = now
-    if (clickTimer.current) window.clearTimeout(clickTimer.current)
-    // Delay single-tap action so a second tap can become double-tap
-    clickTimer.current = window.setTimeout(() => {
-      clickTimer.current = null
-      toggleFlow()
-    }, DOUBLE_TAP_MS)
-  }
-
-  const handleDoubleClick = (event) => {
-    // Native dblclick (desktop) — cancel pending single and toggle menu
-    event.preventDefault?.()
-    lastTapAt.current = 0
-    toggleMenu()
-  }
-
-  const renderRail = (items, side) => (
-    <div
-      className={'orb-rail orb-rail-' + side + (flowOpen ? ' is-expanded' : ' is-collapsed')}
-      aria-hidden={!flowOpen}
-      aria-label={side === 'left' ? 'Primary shortcuts' : 'Quick access'}
-    >
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          tabIndex={flowOpen ? 0 : -1}
-          className={({ isActive }) => 'orb-shortcut' + (isActive ? ' active' : '')}
-          title={item.label}
-          aria-label={item.label}
-        >
-          <span className="orb-shortcut-icon" aria-hidden="true">{item.icon}</span>
-          <span className="orb-shortcut-label">{item.label}</span>
-        </NavLink>
-      ))}
-    </div>
-  )
 
   return (
     <>
       <style>{`
-        .sa-orb-dock{position:fixed;z-index:80;left:0;right:0;bottom:calc(7px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.4vw,18px);padding:0 8px;pointer-events:none}
-        /* Collapsed: icons tucked into the orb (invisible, no hit target) */
-        .orb-rail{position:absolute;top:50%;display:flex;align-items:center;gap:clamp(3px,.7vw,10px);max-width:calc((100vw - 104px)/2);min-width:0;overflow:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;pointer-events:none;padding:7px 2px;opacity:0;visibility:hidden;transform:translateY(-50%) scale(0.12);transition:opacity .28s ease,transform .42s cubic-bezier(.18,.85,.25,1),visibility .28s;will-change:transform,opacity}
-        .orb-rail-left{left:6px;transform-origin:right center;transform:translate(calc(50vw - 50% - 6px), -50%) scale(0.08)}
-        .orb-rail-right{right:6px;transform-origin:left center;transform:translate(calc(50% - 50vw + 6px), -50%) scale(0.08)}
-        /* Expanded: animate outward to left / right positions */
-        .sa-orb-dock.is-flow-open .orb-rail,
-        .orb-rail.is-expanded{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(-50%) scale(1)}
-        .sa-orb-dock.is-flow-open .orb-rail-left,
-        .orb-rail-left.is-expanded{transform:translate(0,-50%) scale(1)}
-        .sa-orb-dock.is-flow-open .orb-rail-right,
-        .orb-rail-right.is-expanded{transform:translate(0,-50%) scale(1)}
-        .orb-rail::-webkit-scrollbar{display:none}
-        .orb-shortcut{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:48px;padding:5px 7px;border:1px solid transparent;border-radius:12px;color:var(--text);text-decoration:none;background:color-mix(in srgb,var(--card,#111827) 88%,transparent);backdrop-filter:blur(16px);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s ease,opacity .2s ease}
-        .sa-orb-dock.is-flow-open .orb-shortcut{animation:orbShortcutOut .38s cubic-bezier(.18,.85,.25,1) both}
-        .sa-orb-dock.is-flow-open .orb-rail-left .orb-shortcut:nth-child(1){animation-delay:20ms}
-        .sa-orb-dock.is-flow-open .orb-rail-left .orb-shortcut:nth-child(2){animation-delay:45ms}
-        .sa-orb-dock.is-flow-open .orb-rail-left .orb-shortcut:nth-child(3){animation-delay:70ms}
-        .sa-orb-dock.is-flow-open .orb-rail-left .orb-shortcut:nth-child(4){animation-delay:95ms}
-        .sa-orb-dock.is-flow-open .orb-rail-left .orb-shortcut:nth-child(5){animation-delay:120ms}
-        .sa-orb-dock.is-flow-open .orb-rail-right .orb-shortcut:nth-child(1){animation-delay:20ms}
-        .sa-orb-dock.is-flow-open .orb-rail-right .orb-shortcut:nth-child(2){animation-delay:45ms}
-        .sa-orb-dock.is-flow-open .orb-rail-right .orb-shortcut:nth-child(3){animation-delay:70ms}
-        .sa-orb-dock.is-flow-open .orb-rail-right .orb-shortcut:nth-child(4){animation-delay:95ms}
-        .sa-orb-dock.is-flow-open .orb-rail-right .orb-shortcut:nth-child(5){animation-delay:120ms}
-        @keyframes orbShortcutOut{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
-        .orb-shortcut.active{border-color:color-mix(in srgb,var(--green,#16a34a) 55%,transparent);color:var(--green,#16a34a);background:color-mix(in srgb,var(--green,#16a34a) 12%,var(--card,#111827))}
-        .orb-shortcut-icon{font-size:19px;line-height:1.15;font-weight:800}.orb-shortcut-label{font-size:9px;font-weight:700;white-space:nowrap}
-        .sa-orb-trigger{touch-action:manipulation;user-select:none;-webkit-user-select:none;pointer-events:auto;position:relative;flex:0 0 76px;width:76px;height:76px;border-radius:50%;border:1px solid rgba(255,255,255,.75);padding:5px;display:grid;place-items:center;background:radial-gradient(circle at 34% 24%,#ffffff 0%,#d8fff0 8%,#168c61 34%,#07553d 66%,#062d27 100%);box-shadow:0 0 0 3px #12b98135,0 0 18px 7px #10b98170,0 10px 28px #0008;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .18s ease,box-shadow .18s ease}
+        .sa-orb-dock{position:fixed;z-index:80;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:center;pointer-events:none;padding:0 12px}
+        .sa-orb-trigger{pointer-events:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;width:76px;height:76px;flex:0 0 76px;border-radius:50%;border:1px solid rgba(184,255,217,.72);padding:5px;display:grid;place-items:center;background:radial-gradient(circle at 34% 24%,#f4fff9 0%,#b8ffd9 7%,#20d98a 31%,#0d6a49 62%,#071b14 100%);box-shadow:0 0 0 3px rgba(32,217,138,.16),0 0 22px 8px rgba(32,217,138,.34),0 10px 28px #0008;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
         .sa-orb-trigger:active{transform:scale(.94)}
         .sa-orb-trigger img{width:54px!important;height:54px!important;border-radius:50%;object-fit:cover;pointer-events:none}
-        .sa-orb-menu{position:absolute;bottom:88px;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 20px));max-height:min(70vh,520px);overflow:auto;padding:14px 12px 16px;border-radius:22px;background:color-mix(in srgb,var(--card,#0f172a) 92%,transparent);border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 50px #000a;backdrop-filter:blur(18px);pointer-events:auto;animation:orbMenuIn .28s ease both;z-index:90}
-        @keyframes orbMenuIn{from{opacity:0;transform:translateX(-50%) translateY(12px) scale(.94)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
-        .sa-orb-backdrop{position:fixed;inset:0;z-index:70;border:0;background:rgba(2,6,12,.45);backdrop-filter:blur(2px);cursor:pointer}
-        .sa-orb-menu-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:0 4px}.sa-orb-menu-head strong{display:block;font-size:14px}.sa-orb-menu-head span{display:block;font-size:10px;color:var(--muted)}
-        .sa-orb-grid{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:clamp(10px,2.2vw,20px);padding:6px 2px}
-        .sa-orb-grid a{position:relative;display:flex;flex:0 0 clamp(70px,15vw,104px);min-height:82px;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:9px 5px;border:1px solid transparent;border-radius:18px;background:transparent;color:var(--text);text-decoration:none;font-size:11px;font-weight:700;text-align:center;text-shadow:0 2px 8px #000b;animation:orbItemIn .36s both;transition:transform .18s ease,color .18s ease,background .18s ease}
-        .sa-orb-grid a span:first-child{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;font-size:25px;line-height:1;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.24);box-shadow:0 5px 18px #0003;backdrop-filter:blur(12px);text-shadow:none}
-        .sa-orb-grid a:nth-child(3n+1){animation-delay:35ms}.sa-orb-grid a:nth-child(3n+2){animation-delay:75ms}.sa-orb-grid a:nth-child(3n){animation-delay:115ms}
-        @keyframes orbItemIn{from{opacity:0;transform:translateY(16px) scale(.86)}to{opacity:1;transform:translateY(0) scale(1)}}
-        .sa-orb-menu a:hover,.sa-orb-grid a:focus-visible,.sa-orb-grid a:active{color:var(--green,#16a34a);background:rgba(16,185,129,.10);outline:none;transform:translateY(-3px) scale(1.04)}
-        .sa-orb-hint{position:absolute;bottom:88px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:7px 12px;border-radius:99px;background:#064e3b;color:white;font-size:11px;font-weight:800;box-shadow:0 4px 20px #0005;pointer-events:none;z-index:85}
-        @media(max-width:520px){.sa-orb-dock{gap:3px}.orb-rail{max-width:calc((100vw - 88px)/2);gap:1px}.orb-shortcut{min-width:42px;padding:5px 4px}.orb-shortcut-label{font-size:8px}.sa-orb-trigger{width:68px;height:68px;flex-basis:68px}.sa-orb-trigger img{width:48px!important;height:48px!important}.sa-orb-menu{bottom:80px}}
-        @media(prefers-reduced-motion:reduce){.sa-orb-menu,.sa-orb-grid a,.orb-shortcut{animation:none!important}.orb-rail,.sa-orb-trigger{transition:none}}
-        html.nav-bottom .main{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!important} html.nav-bottom,html.nav-bottom body{overscroll-behavior-y:none} .sa-orb-dock{touch-action:pan-x}
+        .sa-orb-menu{position:absolute;bottom:88px;left:50%;transform:translateX(-50%);width:min(520px,calc(100vw - 20px));max-height:min(72vh,620px);overflow:hidden;display:flex;flex-direction:column;padding:16px;border-radius:24px;background:linear-gradient(145deg,rgba(13,43,32,.97),rgba(7,27,20,.97));border:1px solid rgba(184,255,217,.2);box-shadow:0 22px 60px rgba(0,0,0,.58),0 0 32px rgba(32,217,138,.10);backdrop-filter:blur(22px);pointer-events:auto;z-index:90;color:#eafff3;animation:emeraldMenuIn .24s ease both}
+        @keyframes emeraldMenuIn{from{opacity:0;transform:translateX(-50%) translateY(12px) scale(.97)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+        .sa-orb-menu-head{display:flex;align-items:center;gap:11px;padding:0 2px 13px;border-bottom:1px solid rgba(184,255,217,.13);flex:0 0 auto}
+        .sa-orb-menu-head strong{display:block;font-size:15px;letter-spacing:.01em}.sa-orb-menu-head span{display:block;margin-top:2px;color:#b8d9c8;font-size:11px}
+        .sa-orb-menu-body{display:flex;gap:12px;min-height:0;overflow:hidden;padding-top:13px}
+        .sa-orb-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;overflow:auto;align-content:start;min-height:0}
+        .sa-orb-category{min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:11px;border:1px solid rgba(184,255,217,.12);border-radius:16px;background:rgba(255,255,255,.045);color:#eafff3;cursor:pointer;min-height:66px;transition:background .18s,border-color .18s,transform .18s}
+        .sa-orb-category:hover,.sa-orb-category:focus-visible,.sa-orb-category[aria-pressed=true]{background:rgba(32,217,138,.13);border-color:rgba(32,217,138,.55);outline:2px solid transparent}
+        .sa-orb-category-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px;background:rgba(32,217,138,.13);color:#b8ffd9;font-size:20px}
+        .sa-orb-category-copy{min-width:0}.sa-orb-category-copy strong{display:block;font-size:12px;line-height:1.25}.sa-orb-category-copy small{display:block;color:#a9cbbb;font-size:10px;line-height:1.3;margin-top:3px}
+        .sa-orb-tools-panel{display:flex;flex-direction:column;min-width:0;flex:1;overflow:auto}
+        .sa-orb-panel-head{display:flex;align-items:center;gap:9px;margin-bottom:11px}
+        .sa-orb-back{min-width:40px;min-height:40px;border:1px solid rgba(184,255,217,.2);border-radius:12px;background:rgba(255,255,255,.06);color:#eafff3;font-size:18px;cursor:pointer}
+        .sa-orb-panel-title{min-width:0}.sa-orb-panel-title strong{display:block;font-size:14px}.sa-orb-panel-title span{display:block;color:#a9cbbb;font-size:10px;margin-top:2px}
+        .sa-orb-tools-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;align-content:start}
+        .sa-orb-tools-grid a{min-width:0;min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:9px 5px;border:1px solid rgba(184,255,217,.12);border-radius:15px;background:rgba(255,255,255,.045);color:#eafff3;text-decoration:none;text-align:center;font-size:11px;font-weight:700;transition:transform .18s,background .18s,border-color .18s}
+        .sa-orb-tools-grid a span:first-child{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(32,217,138,.14);color:#b8ffd9;font-size:21px}
+        .sa-orb-tools-grid a:hover,.sa-orb-tools-grid a:focus-visible{background:rgba(32,217,138,.13);border-color:rgba(32,217,138,.5);transform:translateY(-2px);outline:2px solid #20d98a}
+        .sa-orb-layout-dock .sa-orb-menu-body{display:grid;grid-template-columns:minmax(138px, .82fr) minmax(0,1.5fr)}
+        .sa-orb-layout-dock .sa-orb-categories{display:flex;flex-direction:column;gap:6px}
+        .sa-orb-layout-dock .sa-orb-category{min-height:48px;padding:7px 9px;border-radius:12px}
+        .sa-orb-layout-dock .sa-orb-category-icon{width:32px;height:32px;flex-basis:32px;font-size:17px;border-radius:10px}
+        .sa-orb-layout-hub .sa-orb-menu-body{display:flex;flex-direction:column}
+        .sa-orb-layout-hub .sa-orb-tools-panel{min-height:0}
+        .sa-orb-layout-hub .sa-orb-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .sa-orb-backdrop{position:fixed;inset:0;z-index:70;border:0;background:rgba(2,10,7,.55);backdrop-filter:blur(3px);cursor:pointer}
+        .sa-orb-hint{position:absolute;bottom:88px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:7px 12px;border-radius:99px;background:#0d6a49;color:#fff;font-size:11px;font-weight:800;z-index:85}
+        @media(min-width:600px){.sa-orb-menu{width:min(600px,calc(100vw - 32px));padding:18px}.sa-orb-layout-hub .sa-orb-categories{grid-template-columns:repeat(4,minmax(0,1fr))}.sa-orb-layout-hub .sa-orb-category{flex-direction:column;align-items:flex-start;min-height:112px}.sa-orb-layout-hub .sa-orb-category-icon{width:44px;height:44px;font-size:23px}}
+        @media(max-width:520px){.sa-orb-trigger{width:68px;height:68px;flex-basis:68px}.sa-orb-trigger img{width:48px!important;height:48px!important}.sa-orb-menu{bottom:80px;padding:12px;border-radius:20px;max-height:min(74vh,620px)}.sa-orb-layout-dock .sa-orb-menu-body{grid-template-columns:minmax(112px,.8fr) minmax(0,1.4fr)}.sa-orb-category{gap:7px;padding:8px}.sa-orb-category-icon{width:32px;height:32px;flex-basis:32px;font-size:17px}.sa-orb-category-copy strong{font-size:10px}.sa-orb-category-copy small{display:none}.sa-orb-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sa-orb-tools-grid a{min-height:78px;font-size:10px}}
+        @media(max-width:360px){.sa-orb-layout-dock .sa-orb-menu-body{display:flex;flex-direction:column}.sa-orb-layout-dock .sa-orb-categories{flex-direction:row;overflow-x:auto;overflow-y:hidden;padding-bottom:5px}.sa-orb-layout-dock .sa-orb-category{flex:0 0 auto;min-width:118px}.sa-orb-layout-dock .sa-orb-tools-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        @media(prefers-reduced-motion:reduce){.sa-orb-menu,.sa-orb-trigger,.sa-orb-category,.sa-orb-tools-grid a{animation:none!important;transition:none!important}}
+        html.nav-bottom .main{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!important}
+        html.nav-bottom,html.nav-bottom body{overscroll-behavior-y:none}
       `}</style>
-      <nav className={'sa-orb-dock' + (flowOpen ? ' is-flow-open' : '')} aria-label="SA Invoice Pro navigation">
-        {renderRail(LEFT.filter((item) => canAccessPath(item.to, accessStatus, isOwner)), 'left')}
-        <div style={{ position: 'relative', flex: '0 0 76px', display: 'grid', placeItems: 'center' }}>
+      <nav className="sa-orb-dock" aria-label="SA Invoice Pro navigation">
+        <div style={{position:'relative',display:'grid',placeItems:'center',flex:'0 0 76px'}}>
           {menuOpen ? (
-            <div className="sa-orb-menu" id="sa-orb-main-menu" role="dialog" aria-label="Main menu"
-              onTouchStart={(event) => event.stopPropagation()} onTouchMove={(event) => event.stopPropagation()}>
-              <div className="sa-orb-menu-head"><AppLogo size={30}/><div><strong>SA Invoice Pro</strong><span>Choose where you want to go</span></div></div>
-              <div className="sa-orb-grid">
-                {menuItems.map((item) => (
-                  <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)}>
-                    <span aria-hidden="true">{item.icon}</span><span>{item.label}</span>
-                  </NavLink>
-                ))}
-                <a href="https://sa-invoice.pages.dev/" target="_blank" rel="noopener noreferrer"
-                  aria-label="Open SA Invoice Pro public website in a new tab" onClick={() => setMenuOpen(false)}>
-                  <span aria-hidden="true">🌐</span><span>SA Invoice Pro website</span>
-                </a>
+            <section className={'sa-orb-menu sa-orb-layout-' + (style === 'smart-dock' ? 'dock' : 'hub')} role="dialog" aria-modal="true" aria-label="Main navigation menu">
+              <header className="sa-orb-menu-head"><AppLogo size={34}/><div><strong>SA Invoice Pro</strong><span>{selected ? selected.label : 'Choose a category to continue'}</span></div></header>
+              <div className="sa-orb-menu-body">
+                <div className="sa-orb-categories" aria-label="Navigation categories">
+                  {categories.map((category) => (
+                    <button key={category.id} type="button" className="sa-orb-category" aria-pressed={activeCategory === category.id} onClick={() => setActiveCategory(category.id)}>
+                      <span className="sa-orb-category-icon" aria-hidden="true">{category.icon}</span>
+                      <span className="sa-orb-category-copy"><strong>{category.label}</strong><small>{category.description}</small></span>
+                    </button>
+                  ))}
+                </div>
+                {selected ? (
+                  <div className="sa-orb-tools-panel">
+                    <div className="sa-orb-panel-head">
+                      <button type="button" className="sa-orb-back" onClick={() => setActiveCategory(null)} aria-label="Back to all navigation categories">←</button>
+                      <div className="sa-orb-panel-title"><strong>{selected.label}</strong><span>{selected.items.length} available {selected.items.length === 1 ? 'tool' : 'tools'}</span></div>
+                    </div>
+                    <div className="sa-orb-tools-grid">
+                      {selected.items.map((item) => (
+                        <NavLink key={item.to} to={item.to} onClick={closeMenu}>
+                          <span aria-hidden="true">{item.icon}</span><span>{item.label}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="sa-orb-tools-panel" aria-live="polite">
+                    <div className="sa-orb-panel-title"><strong>Workspace categories</strong><span>Select a category to reveal its tools in this panel.</span></div>
+                  </div>
+                )}
               </div>
-            </div>
+            </section>
           ) : null}
           {gestureHint ? <span className="sa-orb-hint" role="status" aria-live="polite">{gestureHint}</span> : null}
-          <button type="button" className="sa-orb-trigger"
-            onTouchStart={start} onTouchMove={(event) => event.preventDefault()}
-            onTouchEnd={end} onTouchCancel={() => { touch.current = null }}
-            onClick={handleClick} onDoubleClick={handleDoubleClick}
-            onKeyDown={(event) => { if (event.altKey && event.key.toLowerCase() === "m") { event.preventDefault(); toggleMenu() } }}
-            aria-label="Navigation orb. Activate to show shortcuts; press Alt plus M to open the main menu."
-            aria-haspopup="dialog" aria-controls="sa-orb-main-menu" aria-keyshortcuts="Alt+M"
-            aria-expanded={menuOpen || flowOpen}
-            title="Single tap: shortcuts · Double tap: main menu · Alt+M: main menu · Swipe up: menu">
+          <button type="button" className="sa-orb-trigger" onTouchStart={start} onTouchEnd={end} onTouchCancel={() => { touch.current = null }} onClick={toggleMenu}
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-haspopup="dialog" aria-expanded={menuOpen}
+            title="Swipe up or tap to open navigation">
             <AppLogo size={54}/>
           </button>
         </div>
-        {renderRail(RIGHT.filter((item) => canAccessPath(item.to, accessStatus, isOwner)), 'right')}
       </nav>
-      {menuOpen ? <button type="button" aria-label="Close main menu" onClick={() => setMenuOpen(false)} className="sa-orb-backdrop" /> : null}
+      {menuOpen ? <button type="button" aria-label="Close navigation menu" onClick={closeMenu} className="sa-orb-backdrop" /> : null}
     </>
   )
 }
