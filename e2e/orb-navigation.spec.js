@@ -10,7 +10,7 @@ test.describe('Orb navigation layouts', () => {
     await expect(page.getByRole('radiogroup', { name: /choose navigation layout/i })).toBeVisible()
 
     await page.locator('#navigation-smart-dock').check()
-    await page.getByRole('button', { name: /save navigation preference/i }).click()
+    await page.getByRole('button', { name: /save navigation layout/i }).click()
     await expect(page.locator('.sa-orb-layout-dock')).toHaveCount(0)
 
     await page.getByRole('button', { name: /open navigation menu/i }).click()
@@ -24,7 +24,7 @@ test.describe('Orb navigation layouts', () => {
     await page.goto('/settings')
     await page.getByTestId('settings-tab-navigation').click()
     await page.locator('#navigation-command-hub').check()
-    await page.getByRole('button', { name: /save navigation preference/i }).click()
+    await page.getByRole('button', { name: /save navigation layout/i }).click()
     await page.getByRole('button', { name: /open navigation menu/i }).click()
     await expect(page.getByRole('dialog', { name: /main navigation menu/i })).toHaveClass(/sa-orb-layout-hub/)
     await expect(page.getByRole('button', { name: /invoicing & quotes/i })).toBeVisible()
