@@ -124,7 +124,30 @@ Grok must not “fix layout” by replacing page components in backend commits.
 
 ---
 
-## 8. Deploy / CI honesty
+## 8. Deployment quality gate (mandatory)
+
+No production deployment, release publication, or platform package build may run directly from a push to `main`.
+
+The required sequence is:
+
+1. Every pull request targeting `main` runs **CI Quality Gate** against the exact PR head SHA.
+2. The gate must pass: dependency install, CI guard (exports/version/placeholders), unit/regression tests, production build, Playwright E2E, licence-security tests, client-portal syntax check, and Cloudflare Worker dry-run.
+3. After a commit reaches `main`, the same gate runs against that exact main SHA.
+4. Cloudflare Worker, client portal, Android APK, Windows installers, and versioned GitHub releases may start only from a successful **CI Quality Gate** `workflow_run` on `main`.
+5. Every downstream workflow must check out `github.event.workflow_run.head_sha`, not the current moving `main` branch.
+6. Revalidate the checked-out SHA immediately before deploy/package. A failed, cancelled, skipped, or missing gate means **no deployment**.
+7. Never use `continue-on-error` for build validation or dry-run steps that protect production.
+8. Do not rerun a failed workflow as a substitute for fixing its root cause. Fix the source/test/configuration first, commit the fix, then run the gate on that new SHA.
+9. Historical failed runs remain historical records. A corrected later SHA can pass; it does not rewrite the result of an older immutable commit.
+10. A commit is not "green" until the current SHA's required checks have completed successfully. Pending and cancelled are not pass.
+
+**Repository limitation to address:** the repository currently has no npm lockfile. Until a reviewed `package-lock.json` is committed, CI must use the explicit `npm install --no-audit --no-fund` fallback; do not enable setup-node npm caching or `npm ci` unconditionally.
+
+Branch protection / rulesets should require the `quality-gate` check before merge. The current GitHub connection exposes branch-protection reads but not ruleset/branch-protection writes; therefore the workflows themselves enforce the pre-deployment gate, but the merge-blocking repository setting still needs an owner/admin change in GitHub Settings.
+
+---
+
+## 9. Deploy / CI honesty
 
 - Do not claim production success without deployment/CI confirmation.
 - Do not claim Android behaviour without real device or documented test path.
@@ -132,7 +155,7 @@ Grok must not “fix layout” by replacing page components in backend commits.
 
 ---
 
-## 9. Document maintenance
+## 10. Document maintenance
 
 - Either agent may update this protocol when the human changes process.
 - Prefix the commit with the agent making the process change.
@@ -140,7 +163,7 @@ Grok must not “fix layout” by replacing page components in backend commits.
 
 ---
 
-## 10. Acknowledgement line (optional in commits)
+## 11. Acknowledgement line (optional in commits)
 
 ```text
 Protocol: docs/AI_DEVELOPMENT_PROTOCOL.md · Handoff: docs/AI_HANDOFF.md
