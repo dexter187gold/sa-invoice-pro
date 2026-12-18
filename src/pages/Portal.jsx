@@ -135,13 +135,15 @@ export default function Portal() {
     const email = String(registerEmail || '').trim().toLowerCase()
     const pin = String(registerPin || '').trim()
     const confirmPin = String(registerConfirm || '').trim()
-    if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { setRegisterError('Enter a valid email address.'); return }
+    const at = email.indexOf('@')
+    if (at < 1 || !email.slice(at + 1).includes('.') || email.endsWith('.')) { setRegisterError('Enter a valid email address.'); return }
     if (pin.length < 6 || pin.length > 12) { setRegisterError('Choose a PIN between 6 and 12 characters.'); return }
     if (pin !== confirmPin) { setRegisterError('The PIN entries do not match.'); return }
     setRegisterBusy(true)
     setRegisterError('')
     try {
-      const base = String(SYNC_API_URL || '').replace(/\\/$/, '')
+      const baseValue = String(SYNC_API_URL || '')
+      const base = baseValue.endsWith('/') ? baseValue.slice(0, -1) : baseValue
       const response = await fetch(base + '/api/client-portal/register-from-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
