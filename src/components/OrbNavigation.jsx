@@ -236,7 +236,7 @@ export default function OrbNavigation({ accessStatus, isOwner = false }) {
         {renderRail(LEFT.filter((item) => canAccessPath(item.to, accessStatus, isOwner)), 'left')}
         <div style={{ position: 'relative', flex: '0 0 76px', display: 'grid', placeItems: 'center' }}>
           {menuOpen ? (
-            <div className="sa-orb-menu" role="dialog" aria-label="Main menu"
+            <div className="sa-orb-menu" id="sa-orb-main-menu" role="dialog" aria-label="Main menu"
               onTouchStart={(event) => event.stopPropagation()} onTouchMove={(event) => event.stopPropagation()}>
               <div className="sa-orb-menu-head"><AppLogo size={30}/><div><strong>SA Invoice Pro</strong><span>Choose where you want to go</span></div></div>
               <div className="sa-orb-grid">
@@ -252,14 +252,16 @@ export default function OrbNavigation({ accessStatus, isOwner = false }) {
               </div>
             </div>
           ) : null}
-          {gestureHint ? <span className="sa-orb-hint">{gestureHint}</span> : null}
+          {gestureHint ? <span className="sa-orb-hint" role="status" aria-live="polite">{gestureHint}</span> : null}
           <button type="button" className="sa-orb-trigger"
             onTouchStart={start} onTouchMove={(event) => event.preventDefault()}
             onTouchEnd={end} onTouchCancel={() => { touch.current = null }}
             onClick={handleClick} onDoubleClick={handleDoubleClick}
-            aria-label="Single tap: show or hide side shortcuts. Double tap: open or close main menu."
+            onKeyDown={(event) => { if (event.altKey && event.key.toLowerCase() === "m") { event.preventDefault(); toggleMenu() } }}
+            aria-label="Navigation orb. Activate to show shortcuts; press Alt plus M to open the main menu."
+            aria-haspopup="dialog" aria-controls="sa-orb-main-menu" aria-keyshortcuts="Alt+M"
             aria-expanded={menuOpen || flowOpen}
-            title="Single tap: shortcuts · Double tap: main menu · Swipe up: menu">
+            title="Single tap: shortcuts · Double tap: main menu · Alt+M: main menu · Swipe up: menu">
             <AppLogo size={54}/>
           </button>
         </div>

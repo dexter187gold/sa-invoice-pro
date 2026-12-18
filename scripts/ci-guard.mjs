@@ -68,7 +68,7 @@ for (const rel of [
   'src/worker.js',
   'package.json',
   'version.json',
-  '.github/workflows/e2e-smoke.yml',
+  '.github/workflows/ci-quality-gate.yml',
 ]) {
   const p = path.join(root, rel)
   if (!fs.existsSync(p)) errors.push('Missing critical file: ' + rel)

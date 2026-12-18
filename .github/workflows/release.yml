@@ -1,25 +1,10 @@
 name: Create versioned GitHub release
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'package.json'
-      - 'package-lock.json'
-      - 'version.json'
-      - '.github/workflows/release.yml'
-      - 'scripts/**'
-  workflow_dispatch:
-    inputs:
-      channel:
-        description: Release channel
-        required: true
-        type: choice
-        options:
-          - beta
-          - stable
-        default: beta
+  workflow_run:
+    workflows: ["CI Quality Gate"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write
@@ -30,12 +15,14 @@ concurrency:
 
 jobs:
   release:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     name: Tag package version and publish release
     runs-on: ubuntu-latest
     steps:
-      - name: Check out main
+      - name: Check out the exact quality-gated commit
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
       - name: Set up Node.js
@@ -62,15 +49,10 @@ jobs:
       - name: Read package version and release channel
         id: version
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_CHANNEL: ${{ inputs.channel }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           CHANNEL="stable"
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            CHANNEL="$INPUT_CHANNEL"
-          fi
           if [ "$CHANNEL" = "beta" ]; then
             TAG="v${VERSION}-beta.${RUN_NUMBER}"
           else

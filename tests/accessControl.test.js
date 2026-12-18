@@ -2,23 +2,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { canAccessPath } from '../src/lib/accessControl.js'
 
-const trial = { licensed: false, trialDaysLeft: 14 }
+const trial = { licensed: false, trialDaysLeft: 7 }
 const expiredTrial = { licensed: false, trialDaysLeft: 0 }
 const solo = { licensed: true, meta: { plan: 'solo' } }
 const shop = { licensed: true, meta: { plan: 'shop' } }
 
-test('trial permits core workflow, account settings and licence checkout', () => {
-  for (const path of ['/clients', '/invoices', '/invoices/new', '/invoices/123', '/quotes', '/settings', '/license']) {
+test('active commercial trial permits the full multi-shop workflow surface', () => {
+  for (const path of [
+    '/', '/dashboard', '/clients', '/invoices', '/invoices/new', '/invoices/123',
+    '/quotes', '/settings', '/license', '/tickets', '/products', '/payments',
+    '/support', '/about', '/inbox', '/documents', '/wa-chase', '/wa-templates',
+    '/expenses', '/accounting', '/payroll', '/bank', '/portal', '/branches',
+  ]) {
     assert.equal(canAccessPath(path, trial), true, path)
-  }
-  for (const path of ['/', '/dashboard', '/tickets', '/products', '/payments', '/support', '/about', '/inbox', '/documents', '/wa-chase', '/wa-templates', '/expenses', '/accounting']) {
-    assert.equal(canAccessPath(path, trial), false, path)
   }
 })
 
-test('expired trial cannot access trial workflow modules but retains account settings', () => {
-  assert.equal(canAccessPath('/settings', expiredTrial), true)
-  for (const path of ['/clients', '/invoices', '/quotes']) {
+test('expired trial retains the core desk and account controls but blocks trial-only modules', () => {
+  for (const path of ['/settings', '/license', '/privacy', '/support', '/clients', '/invoices', '/quotes', '/tickets', '/products', '/payments']) {
+    assert.equal(canAccessPath(path, expiredTrial), true, path)
+  }
+  for (const path of ['/inbox', '/documents', '/wa-chase', '/wa-templates', '/expenses', '/accounting', '/payroll', '/bank', '/branches']) {
     assert.equal(canAccessPath(path, expiredTrial), false, path)
   }
 })

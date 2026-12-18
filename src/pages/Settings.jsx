@@ -325,7 +325,7 @@ export default function Settings() {
         {tab === 'security' && (
           <div className="card form-grid" style={{ marginTop: 12 }}>
             <h3 style={{ marginTop: 0 }}>Privacy & automatic workspace lock</h3>
-            <p className="muted" style={{ marginTop: 0 }}>Automatically lock the workspace after inactivity.</p>
+            <p className="muted" style={{ marginTop: 0 }}>Automatically lock this workspace after inactivity without signing out, removing your licence or clearing workspace data.</p>
             <label className="label" htmlFor="auto-lock-minutes">Lock after</label>
             <select id="auto-lock-minutes" data-testid="auto-lock-minutes" className="select input" value={autoLockMinutes} onChange={(e) => { const next = [5, 15, 30].includes(Number(e.target.value)) ? e.target.value : '5'; setAutoLockMinutes(next) }}>
               <option value="5">5 minutes</option>

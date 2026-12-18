@@ -35,6 +35,7 @@ import './styles.glass.css'
 import './styles.white-label.css'
 import './styles.layout-traditional.css'
 import './styles.responsive-2027.css'
+import './styles.accessibility.css'
 
 try {
   loadSavedTheme?.()

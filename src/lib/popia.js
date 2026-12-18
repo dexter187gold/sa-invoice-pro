@@ -126,3 +126,24 @@ export async function purgeExpiredClients(dbApi, storeName = 'clients', policy) 
   }
   return { scanned: rows.length, redacted, skipped, cutoff }
 }
+
+
+/** Backwards-compatible name used by the consent UI. */
+export function recordConsent(options = {}) {
+  return logConsent(options)
+}
+
+/** Download a JSON data pack without leaking an object URL after use. */
+export function downloadJson(filename, data) {
+  const safeName = String(filename || 'sa-invoice-pro-export.json').replaceAll('/', '-').replaceAll(String.fromCharCode(92), '-').replaceAll(String.fromCharCode(0), '').slice(0, 180)
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = safeName.endsWith('.json') ? safeName : safeName + '.json'
+  anchor.style.display = 'none'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

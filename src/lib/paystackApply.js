@@ -2,7 +2,6 @@
  * Apply Paystack return / verify payloads to the local desk invoice.
  * On success, deep-link target is exposed as result.deepLink = /invoices/:id
  */
-import { applyPaymentWebhookEvent } from './paymentWebhook.js'
 
 const LS_PENDING = 'saip_paystack_pending_refs'
 const SS_DEEP = 'saip_paystack_deeplink'
@@ -60,58 +59,25 @@ export async function applyPaystackReturnFromUrl(search = typeof location !== 'u
   const reference = params.get('reference') || params.get('trxref') || ''
   if (!reference) return { ok: false, reason: 'no_reference' }
 
-  const pending = readPending().find((x) => x.reference === reference) || {}
-  const amountRand =
-    pending.amount != null
-      ? Number(pending.amount)
-      : params.get('amount')
-        ? Number(params.get('amount'))
-        : 0
-
-  const payload = {
-    status: 'paid',
-    provider: 'paystack',
-    reference,
-    invoiceId: pending.invoiceId || params.get('invoiceId') || '',
-    invoiceNumber: pending.invoiceNumber || params.get('invoiceNumber') || params.get('number') || '',
-    amount: amountRand > 1000 ? amountRand / 100 : amountRand,
-    source: 'paystack_return',
-  }
-
-  const result = await applyPaymentWebhookEvent(payload)
-  if (result.ok) {
-    writePending(readPending().filter((x) => x.reference !== reference))
-    const inv = result.invoice
-    setDeepLink(inv?.id, inv?.number)
-    result.deepLink = inv?.id ? `/invoices/${inv.id}` : null
-  }
-  return result
+  // A browser return URL is user-controlled input, not proof of payment.
+  // Only a server-verified Paystack webhook may change invoice payment state.
+  return { ok: false, reason: 'server_verification_required', reference }
 }
 
 export async function flushPendingPaystackRefs() {
-  const list = readPending()
-  const done = []
-  let lastInvoice = null
-  for (const item of list) {
-    const r = await applyPaymentWebhookEvent({
-      status: 'paid',
-      provider: 'paystack',
-      reference: item.reference,
-      invoiceId: item.invoiceId || '',
-      invoiceNumber: item.invoiceNumber || '',
-      amount: item.amount || 0,
-      source: 'paystack_pending_flush',
-    })
-    if (r.ok) {
-      done.push(item.reference)
-      lastInvoice = r.invoice
-    }
-  }
-  if (done.length) writePending(readPending().filter((x) => !done.includes(x.reference)))
-  if (lastInvoice?.id) setDeepLink(lastInvoice.id, lastInvoice.number)
+  // Pending browser references must never be replayed as paid without server verification.
   return {
-    applied: done.length,
-    references: done,
-    deepLink: lastInvoice?.id ? `/invoices/${lastInvoice.id}` : null,
+    applied: 0,
+    references: [],
+    deepLink: null,
+    reason: 'server_verification_required',
   }
+}
+
+/**
+ * App boot compatibility entry point. The URL handler is a no-op when there is
+ * no Paystack reference, so normal launches never mutate invoice state.
+ */
+export async function applyPendingPaystackReturn() {
+  return applyPaystackReturnFromUrl()
 }

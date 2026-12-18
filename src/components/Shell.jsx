@@ -19,9 +19,10 @@ import { readAccessStatus, canAccessPath } from '../lib/accessControl'
 import DonateFab from './DonateFab'
 import OfflineBanner from './OfflineBanner'
 import { readUiLayout } from '../lib/uiLayout'
+import WorkspaceLockScreen from './WorkspaceLockScreen'
 
 export default function Shell({ children, sections: sectionsProp }) {
-  const { user, online, lock, logout, syncNow, toast } = useApp() || {}
+  const { user, online, lock, logout, syncNow, toast, locked, unlock, unlockWithBiometric } = useApp() || {}
   const nav = useNavigate()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -115,9 +116,7 @@ export default function Shell({ children, sections: sectionsProp }) {
     }
   }
 
-  const handleLock = () => {
-    try { lock?.() } finally { nav('/login?locked=1', { replace: true }) }
-  }
+  const handleLock = () => { lock?.() }
 
   const handleSignOut = () => {
     try {
@@ -129,6 +128,8 @@ export default function Shell({ children, sections: sectionsProp }) {
 
   return (
     <>
+      <a className="saip-skip-link" href="#main-content">Skip to main content</a>
+      {locked ? <WorkspaceLockScreen user={user} unlock={unlock} unlockWithBiometric={unlockWithBiometric} onSignOut={handleSignOut} /> : null}
       <style>{`
         .desktop-account-actions{display:none}
         @media(min-width:769px){

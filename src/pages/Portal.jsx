@@ -51,11 +51,18 @@ function StatusPill({ status }) {
 export default function Portal() {
   const location = useLocation()
   const params = useParams()
+  const routeToken = params.token || String(params['*'] || '').split('/')[0] || ''
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState(null)
   const [msg, setMsg] = useState('')
+  const [registerEmail, setRegisterEmail] = useState('')
+  const [registerPin, setRegisterPin] = useState('')
+  const [registerConfirm, setRegisterConfirm] = useState('')
+  const [registerBusy, setRegisterBusy] = useState(false)
+  const [registerError, setRegisterError] = useState('')
+  const [registrationDone, setRegistrationDone] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -77,7 +84,7 @@ export default function Portal() {
           return
         }
         const qs = new URLSearchParams(location.search)
-        const token = qs.get('token') || params.token || localStorage.getItem('sa_portal_token') || ''
+        const token = qs.get('token') || routeToken || localStorage.getItem('sa_portal_token') || ''
         if (!token) {
           if (alive) setError('Open a portal link from your service provider to view this page.')
           return
@@ -105,8 +112,9 @@ export default function Portal() {
       }
     })()
     return () => { alive = false }
-  }, [location.search, params.token])
+  }, [location.search, routeToken])
 
+  const inviteToken = new URLSearchParams(location.search).get('token') || routeToken || localStorage.getItem('sa_portal_token') || ''
   const ticketsRaw = data?.tickets || data?.jobs || data?.workspace?.tickets || []
   const tickets = (ticketsRaw || []).filter((t) => !(t?.portalRemoved === true || t?.portalVisible === false))
   const invoicesRaw = data?.invoices || data?.workspace?.invoices || []
@@ -121,6 +129,39 @@ export default function Portal() {
   const openJobs = tickets.filter(
     (t) => !['closed', 'resolved', 'cancelled'].includes(String(t.status || '').toLowerCase()),
   )
+
+  const registerPortalAccount = async (event) => {
+    event.preventDefault()
+    if (registerBusy) return
+    const email = String(registerEmail || '').trim().toLowerCase()
+    const pin = String(registerPin || '').trim()
+    const confirmPin = String(registerConfirm || '').trim()
+    const at = email.indexOf('@')
+    if (at < 1 || !email.slice(at + 1).includes('.') || email.endsWith('.')) { setRegisterError('Enter a valid email address.'); return }
+    if (pin.length < 6 || pin.length > 12) { setRegisterError('Choose a PIN between 6 and 12 characters.'); return }
+    if (pin !== confirmPin) { setRegisterError('The PIN entries do not match.'); return }
+    setRegisterBusy(true)
+    setRegisterError('')
+    try {
+      const baseValue = String(SYNC_API_URL || '')
+      const base = baseValue.endsWith('/') ? baseValue.slice(0, -1) : baseValue
+      const response = await fetch(base + '/api/client-portal/register-from-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inviteToken, name: client?.name || '', email, pin }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result?.message || result?.error || 'Registration could not be completed. Check your invitation and try again.')
+      if (!result?.token) throw new Error('The portal server did not return a secure sign-in session.')
+      setRegistrationDone(true)
+      setRegisterPin('')
+      setRegisterConfirm('')
+    } catch (err) {
+      setRegisterError(err?.message || 'Registration failed. Please try again.')
+    } finally {
+      setRegisterBusy(false)
+    }
+  }
 
   const decideJob = async (ticket, decision) => {
     setBusyId(ticket.id)
@@ -184,6 +225,34 @@ export default function Portal() {
         <p className="muted" style={{ margin: 0 }}>Invoices, quotes, and job history for your account.</p>
       </header>
       {msg ? <div style={{ ...cardStyle(), marginBottom: 16 }}>{msg}</div> : null}
+
+      {inviteToken ? (
+        <section aria-labelledby="portal-registration-title" style={{ ...cardStyle(), marginBottom: 24 }}>
+          {registrationDone ? (
+            <>
+              <h2 id="portal-registration-title" style={{ fontSize: 18, margin: '0 0 8px' }}>Registration complete</h2>
+              <p>Your customer portal account is ready. Use your email address and PIN to sign in securely.</p>
+              <a className="btn btn-primary" href={CLIENT_PORTAL_URL || '/client-portal/'}>Open customer portal sign-in</a>
+            </>
+          ) : (
+            <>
+              <h2 id="portal-registration-title" style={{ fontSize: 18, margin: '0 0 8px' }}>Register for your customer portal</h2>
+              <p className="muted" style={{ marginTop: 0 }}>Use the email address your service provider has on file and create a private PIN for future sign-ins.</p>
+              <form onSubmit={registerPortalAccount} style={{ display: 'grid', gap: 10 }}>
+                <label htmlFor="portal-register-email">Email address</label>
+                <input id="portal-register-email" type="email" autoComplete="email" required value={registerEmail} onChange={(event) => setRegisterEmail(event.target.value)} style={{ minHeight: 46, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--border)', background: 'var(--input-bg, transparent)', color: 'inherit', font: 'inherit' }} />
+                <label htmlFor="portal-register-pin">Create PIN (6–12 characters)</label>
+                <input id="portal-register-pin" type="password" autoComplete="new-password" minLength={6} maxLength={12} required value={registerPin} onChange={(event) => setRegisterPin(event.target.value)} style={{ minHeight: 46, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--border)', background: 'var(--input-bg, transparent)', color: 'inherit', font: 'inherit' }} />
+                <label htmlFor="portal-register-confirm">Confirm PIN</label>
+                <input id="portal-register-confirm" type="password" autoComplete="new-password" minLength={6} maxLength={12} required value={registerConfirm} onChange={(event) => setRegisterConfirm(event.target.value)} style={{ minHeight: 46, padding: '10px 12px', borderRadius: 9, border: '1px solid var(--border)', background: 'var(--input-bg, transparent)', color: 'inherit', font: 'inherit' }} />
+                {registerError ? <p role="alert" style={{ color: '#dc2626', margin: 0 }}>{registerError}</p> : null}
+                <button type="submit" className="btn btn-primary" disabled={registerBusy}>{registerBusy ? 'Creating account…' : 'Create portal account'}</button>
+              </form>
+              <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>Already registered? <a href={CLIENT_PORTAL_URL || '/client-portal/'}>Open customer portal sign-in</a>.</p>
+            </>
+          )}
+        </section>
+      ) : null}
 
       <section style={{ marginBottom: 24 }}>
         <h2 style={{ fontSize: 18, margin: '0 0 12px' }}>Open invoices</h2>

@@ -25,6 +25,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
   const [bioPrefs, setBioPrefs] = useState(() => loadBioPrefs())
   const [bioBusy, setBioBusy] = useState(false)
   const [bioOk, setBioOk] = useState(null)
+  const bioMatchesAccount = !!(bioPrefs.enabled && bioPrefs.accountLabel === String(userLabel || 'SA Invoice Pro user').trim().toLowerCase())
 
   useEffect(() => {
     let alive = true
@@ -36,14 +37,14 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
 
   return (
     <div className="form-grid">
-      <h3 style={{ marginTop: 0 }}>Biometrics (this device)</h3>
+      <h3 style={{ marginTop: 0 }}>Android / device authentication</h3>
       <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-        Optional Face ID / fingerprint / Windows Hello. Off until you set it up.
-        {bioOk === false ? ' This device or browser does not report a platform authenticator.' : ''}
+        Optional system authentication using fingerprint, face recognition or the device screen-lock credential where supported. Off until you set it up.
+        {bioOk === false ? ' This device or browser does not report a supported platform authenticator.' : ''}
         {bioOk === null ? ' Checking device…' : ''}
       </p>
       <p className="muted" style={{ fontSize: 12 }}>
-        Status: {bioPrefs.enabled ? 'Enabled' : 'Not set up'}
+        Status: {bioMatchesAccount ? 'Enabled for this account' : bioPrefs.enabled ? 'Registered to another profile' : 'Not set up'}
         {bioPrefs.setupAt ? ` · since ${new Date(bioPrefs.setupAt).toLocaleString()}` : ''}
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -54,19 +55,19 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
           onClick={async () => {
             setBioBusy(true)
             try {
-              const next = await setupBiometric(userLabel || 'SA Invoice Pro')
+              const next = await setupBiometric(userLabel || 'SA Invoice Pro user')
               setBioPrefs(next)
-              toast?.('Biometrics enabled on this device', 'success')
+              toast?.('Device authentication enabled on this device', 'success')
             } catch (e) {
-              toast?.(e?.message || 'Biometric setup failed', 'error')
+              toast?.(e?.message || 'Device authentication setup failed', 'error')
             } finally {
               setBioBusy(false)
             }
           }}
         >
-          {bioBusy ? 'Waiting…' : bioPrefs.enabled ? 'Re-register biometrics' : 'Set up biometrics'}
+          {bioBusy ? 'Waiting…' : bioMatchesAccount ? 'Re-register device authentication' : 'Set up device authentication'}
         </button>
-        {bioPrefs.enabled ? (
+        {bioMatchesAccount ? (
           <>
             <button
               type="button"
@@ -75,8 +76,8 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
               onClick={async () => {
                 setBioBusy(true)
                 try {
-                  await verifyBiometric()
-                  toast?.('Biometric check OK', 'success')
+                  await verifyBiometric(userLabel || 'SA Invoice Pro user')
+                  toast?.('Device authentication check OK', 'success')
                 } catch (e) {
                   toast?.(e?.message || 'Check failed', 'error')
                 } finally {
@@ -84,7 +85,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
                 }
               }}
             >
-              Test unlock
+              Test device unlock
             </button>
             <button
               type="button"
@@ -92,7 +93,7 @@ export default function DeviceAccessPanel({ toast, userLabel }) {
               disabled={bioBusy}
               onClick={() => {
                 setBioPrefs(disableBiometric())
-                toast?.('Biometrics disabled on this device', 'success')
+                toast?.('Device authentication disabled on this device', 'success')
               }}
             >
               Turn off
