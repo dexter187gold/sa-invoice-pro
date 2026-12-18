@@ -26,10 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - name: Revalidate the exact commit
         run: |
-          npm ci
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
           node scripts/ci-guard.mjs
           npm run build
           npx wrangler@4 deploy --dry-run
