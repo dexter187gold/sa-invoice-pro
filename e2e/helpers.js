@@ -186,13 +186,14 @@ export async function seedIndexedDbCompany(page) {
       req.onsuccess = () => {
         const db = req.result
         if (!db.objectStoreNames.contains('company')) {
+          db.close()
           resolve()
           return
         }
         const tx = db.transaction('company', 'readwrite')
         tx.objectStore('company').put(company)
-        tx.oncomplete = () => resolve()
-        tx.onerror = () => reject(tx.error)
+        tx.oncomplete = () => { db.close(); resolve() }
+        tx.onerror = () => { const error = tx.error; db.close(); reject(error) }
       }
     })
   })
