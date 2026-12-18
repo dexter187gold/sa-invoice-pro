@@ -143,14 +143,16 @@ export default function OrbNavigation({ accessStatus, isOwner = false, navigatio
             <section className={'sa-orb-menu sa-orb-layout-' + (style === 'smart-dock' ? 'dock' : 'hub')} role="dialog" aria-modal="true" aria-label="Main navigation menu">
               <header className="sa-orb-menu-head"><AppLogo size={34}/><div><strong>SA Invoice Pro</strong><span>{selected ? selected.label : 'Choose a category to continue'}</span></div></header>
               <div className="sa-orb-menu-body">
-                <div className="sa-orb-categories" aria-label="Navigation categories">
-                  {categories.map((category) => (
-                    <button key={category.id} type="button" className="sa-orb-category" aria-pressed={activeCategory === category.id} onClick={() => setActiveCategory(category.id)}>
-                      <span className="sa-orb-category-icon" aria-hidden="true">{category.icon}</span>
-                      <span className="sa-orb-category-copy"><strong>{category.label}</strong><small>{category.description}</small></span>
-                    </button>
-                  ))}
-                </div>
+                {(style === 'smart-dock' || !selected) ? (
+                  <div className="sa-orb-categories" aria-label="Navigation categories">
+                    {categories.map((category) => (
+                      <button key={category.id} type="button" className="sa-orb-category" aria-pressed={activeCategory === category.id} onClick={() => setActiveCategory(category.id)}>
+                        <span className="sa-orb-category-icon" aria-hidden="true">{category.icon}</span>
+                        <span className="sa-orb-category-copy"><strong>{category.label}</strong><small>{category.description}</small></span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 {selected ? (
                   <div className="sa-orb-tools-panel">
                     <div className="sa-orb-panel-head">
