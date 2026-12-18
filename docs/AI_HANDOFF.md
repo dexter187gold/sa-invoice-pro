@@ -1,6 +1,6 @@
 # AI Handoff Board — SA Invoice Pro
 
-**Update this file when you finish a session.**  
+**Update this file at the end of every development session.**  
 Read with `docs/AI_DEVELOPMENT_PROTOCOL.md` and recent commits.
 
 ---
@@ -8,61 +8,73 @@ Read with `docs/AI_DEVELOPMENT_PROTOCOL.md` and recent commits.
 ## Current board
 
 | Field | Value |
-|-------|--------|
-| **Last updated** | 2026-12-16 |
+|---|---|
+| **Last updated** | 2026-12-18 |
 | **Updated by** | ChatGPT (`chatgptfrontend`) |
 | **Branch** | `chatgptfrontend/accessibility-ci-recovery-2026-12-16` |
-| **PR** | [#49 — CI recovery + accessibility and workspace lock](https://github.com/dexter187gold/sa-invoice-pro/pull/49) |
+| **PR** | [#49 — CI recovery, accessibility and deployment gate](https://github.com/dexter187gold/sa-invoice-pro/pull/49) |
 | **Base SHA** | `8dc86dff4e4f20f0df078acbe106d3e3703cb60c` |
-| **Latest branch SHA** | `87d18995e596da627a3b0fb76ecd6056550d13bd` |
-| **Status** | Code changes committed to branch; latest branch head still needs a fresh full CI run |
+| **Last inspected branch SHA** | `662aaf798627cd7ebd0c3e1ef39bb0373505ea32` |
+| **Status** | Open PR; current CI still running; not merged and not production-verified |
 
 ### Grok (backend) — last done
 
 - `installModulePack(id, { force })` blocks duplicate installation unless confirmed.
 - `catalogAlreadyInstalledForType(company, typeId)` and company install stamps are in place.
-- Elite Map Update 5 is the last backend status; no backend changes made in this frontend session.
+- Elite Map Update 5 remains the last backend status. No backend schema or server contract changes made in this frontend session.
 
 ### ChatGPT (frontend) — last done
 
 - Restored `recordConsent` and `downloadJson` exports in `src/lib/popia.js`.
-- Restored `applyPendingPaystackReturn` export expected by app boot. Browser return URLs are now treated as untrusted: they do not mark invoices paid; only a server-verified Paystack webhook should update payment state. Pending browser refs are not replayed as paid.
-- Replaced inactivity sign-out with a persisted workspace lock. Manual lock and auto-lock keep the session, licence and workspace intact; unlock supports local account-password verification or the device platform-authenticator flow.
-- Added a dedicated lock screen with focus containment, inert background, accessible password controls and reduced-motion handling.
-- Strengthened WebAuthn platform-authenticator verification by checking challenge, origin, RP ID hash, user-verification flags and ES256 signature against the stored public key; credential is bound to the signed-in profile.
-- Added a global accessibility layer: visible focus rings, skip-to-content link, reduced-motion support, contrast preferences, 48dp mobile controls, and system font scaling support.
-- Added an Alt+M keyboard alternative for the orb's main menu and a live status announcement for gesture hints.
-- Preserved the existing emerald/glass identity; no visual rebrand.
+- Restored `applyPendingPaystackReturn` expected by app boot. Browser return URLs are untrusted: they cannot mark invoices paid. Pending browser references are not replayed as paid; server-verified Paystack webhook remains authoritative.
+- Replaced inactivity sign-out with persisted workspace locking. Manual and automatic lock preserve the signed-in session, licence and workspace. Unlock uses local account-password verification or the platform authenticator.
+- Added a lock screen with focus containment, inert background, accessible controls and reduced-motion support.
+- Strengthened WebAuthn verification: challenge, origin, RP ID hash, user-verification flags and ES256 signature are verified; credentials are bound to the signed-in profile.
+- Added responsive accessibility styles: visible focus rings, skip navigation, reduced motion, contrast preferences, 48dp mobile touch targets and system font scaling. Preserved the emerald/glass visual identity.
+- Added Alt+M keyboard access for the orb's main menu and live status for gesture hints.
+- Fixed stale inactivity callback `signOutForInactivity` that caused a runtime ReferenceError after the lock refactor.
+- Added customer self-registration on a valid magic portal link, using server endpoint `/api/client-portal/register-from-link`; form validates email/PIN and does not store the PIN in local browser storage.
 
-### CI investigation
+### CI and deployment investigation
 
-- Current `main` tip at session start: `8dc86dff4e4f20f0df078acbe106d3e3703cb60c`.
-- Two failures on that tip: Deploy Cloudflare Worker run `49795620006`; e2e-smoke run `49795620073`.
-- CI guard reported four missing exports: `recordConsent` (two consumers), `downloadJson`, and `applyPendingPaystackReturn`. Unit tests, Vite build, Playwright E2E, Worker bundle and deploy were skipped.
-- Audit of the previous nine backend commits found repeated failures in Cloudflare and E2E, with Android APK and Windows desktop workflows also failing at the same CI guard/build preflight. The Android and Windows logs show the same guard failure before packaging, not an SDK/Rust failure.
-- PR run #1440 (SHA `a6847636`) passed dependency installation, CI guard, all 101 unit tests and production build; Playwright installation/E2E were still running at last check.
-- PR run #1442 (SHA `8df93d7e`) passed the same pre-E2E gates and was running E2E at last check.
-- Subsequent security/UI commits moved the branch to `87d18995`; these final commits have not yet been covered by a completed Actions run. Re-trigger PR checks on this latest SHA and verify the full result before merge.
+- `main` at start: `8dc86dff4e4f20f0df078acbe106d3e3703cb60c`.
+- Main run `49795620006` (Worker) and `49795620073` (E2E) failed at CI guard. It reported four missing exports: `recordConsent` (two consumers), `downloadJson`, and `applyPendingPaystackReturn`.
+- Nearby Android APK and Windows package runs also failed at the same CI guard before actual packaging; Windows additionally had a transient Rust toolchain network fetch issue.
+- Nine preceding main commits had the same repeating guard/preflight failure pattern. Old immutable runs remain historical failures; the fix must be verified on a new SHA rather than pretending those old commits passed.
+- Added `.github/workflows/ci-quality-gate.yml`: PR + main checks for dependency install, source/export/version guard, unit tests, production build, Playwright E2E, Python licence-security tests, portal JS syntax, and Wrangler Worker dry-run.
+- Consolidated E2E into the new quality workflow; removed redundant `e2e-smoke.yml` and updated `scripts/ci-guard.mjs` to require `ci-quality-gate.yml`.
+- The repository has no `package-lock.json`; workflows use `npm ci` only if a lockfile exists, otherwise explicit `npm install --no-audit --no-fund`. Add and review a lockfile as a separate dependency-stability improvement.
+- Converted Worker, Pages, client portal, Android APK, Windows package and GitHub Release workflows to run only after a successful `CI Quality Gate` workflow_run on `main`. Each checks out `github.event.workflow_run.head_sha`, not a moving branch.
+- Added exact-SHA Pages deployment workflow: `.github/workflows/deploy-pages.yml`.
+- Cloudflare Pages project `sa-invoice-pro` had Git-based production deployment enabled. Disabled `source.config.production_deployments_enabled` to prevent push-triggered production bypass. Production now requires the gated Pages workflow. Preview configuration was preserved.
+- CI run #1446 on SHA `6b070c5a` had ten E2E failures; the stale inactivity callback caused app-runtime errors. On the corrected SHA `342c84ca`, E2E reduced to one failure: portal self-registration fields absent from the in-app magic-link page. Implemented the registration form and endpoint integration in `src/pages/Portal.jsx`; rerun is pending.
+- CI run #9 failed because `ci-guard.mjs` still required the deleted `e2e-smoke.yml`; fixed to require `ci-quality-gate.yml`.
+- Latest observed quality run #12 on SHA `00264c61`: dependency installation, guard, all 101 unit tests and production build passed; Playwright Chromium installation was in progress. Subsequent commits (Pages workflow, portal registration and protocol updates) require a fresh full run on the latest PR SHA.
+- Do not claim CI green, deployment complete or production ready until the latest PR SHA has completed all gate checks and downstream deployments are independently verified.
 
-### Next for ChatGPT (frontend)
+### Next for ChatGPT (frontend / CI)
 
-1. Verify PR #49 Actions checks; inspect fresh logs. Fix any remaining export/version/build errors before merge.
-2. Re-trigger CI on latest SHA `87d18995`; verify unit tests, production build and E2E on that exact SHA. Then verify Worker dry-run/deploy, Android APK and Windows package independently after merge.
-3. Run Android Accessibility Scanner and TalkBack checks on a real Android device; test 48dp targets, largest system font, contrast, screen rotation, reduced motion, keyboard and Switch Access.
-4. Test platform-authenticator setup/unlock on Android Chrome and supported desktop browsers; test password fallback, cancelled prompt, stale credential, offline and sign-out paths.
-5. Finish catalog install UI (`already_installed` / explicit `force: true` confirmation), locked business type Settings state and vertical page titles.
-6. Audit permission prompts feature-by-feature; no permission prompts at registration or app startup.
-7. Revisit payment return UX only with a server-side Paystack verification endpoint; never mark invoices paid from query parameters or local pending references.
+1. Watch the latest PR #49 quality-gate run. Fix every new failure at source level; commit and rerun on the new SHA.
+2. Confirm E2E portal self-registration test passes after the new form implementation.
+3. After the PR is merged, verify main's CI Quality Gate first, then Pages, Worker, client portal, Android APK, Windows installer and release workflows. Verify all workflows checked out the same SHA.
+4. Verify production URL `https://sa-invoice-pro.pages.dev/` and Cloudflare Pages deployment metadata match the gate-passing SHA.
+5. Add a reviewed `package-lock.json` so installs become deterministic and caching/`npm ci` can be used consistently.
+6. Run Android TalkBack and Accessibility Scanner on a physical device; test large font, contrast, orientation, reduced motion, keyboard and Switch Access.
+7. Test platform authenticator on Android Chrome and supported desktop browsers, including password fallback, cancellation, stale credential, offline and sign-out.
+8. Finish remaining vertical catalog UI and business-type locked Settings work only after coordinating with Grok.
 
 ### Next for Grok (backend)
 
-- No backend changes requested in this session. If redirect-based Paystack status updates are required, expose a server-side transaction-verification contract and keep webhook signature verification authoritative.
+- No backend changes requested in this session.
+- Keep Paystack return URL parameters untrusted. If return-page UX needs payment status, provide a server-side transaction verification endpoint; webhook signature verification remains authoritative.
+- Coordinate backend API changes to `/api/client-portal/register-from-link` with the new in-app magic-link registration form.
 
 ### Blockers / cautions
 
-- PR checks have not yet been observed as started or completed; current status is unverified, not green.
-- Browser WebAuthn uses the device platform authenticator (Android may offer biometrics or screen-lock credential); it is not a direct native `BiometricPrompt` integration.
-- The app-level lock protects against casual access to an already-open workspace; it is not a substitute for Android device encryption or server-side account security.
+- GitHub main branch protection was reported as disabled. The available GitHub connection can read branch protection but does not expose a write operation for rulesets/branch protection. Owner/admin must require the `quality-gate` status before merge in GitHub Settings. The deployment workflows themselves are gated, so failed or missing gate means no automated production deployment.
+- Pages production auto-deploy is disabled for the primary `sa-invoice-pro` project; GitHub Actions Pages deploy needs valid `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets with Pages deployment permission.
+- Browser WebAuthn uses the platform authenticator (Android may offer biometrics or screen-lock credential); it is not a direct native Android `BiometricPrompt` integration.
+- App-level lock protects casual access to an already-open workspace; it is not a substitute for Android device encryption or server-side account security.
 - Physical Android testing is still required before claiming device compatibility.
 
 Protocol: `docs/AI_DEVELOPMENT_PROTOCOL.md` · Elite: `docs/ELITE_MAP.md`
