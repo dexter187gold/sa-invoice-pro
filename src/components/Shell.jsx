@@ -73,7 +73,7 @@ export default function Shell({ children, sections: sectionsProp }) {
   }, [useBottom, navPrefs])
 
   useEffect(() => {
-    const onPrefs = (e) => setNavPrefs({ layout: 'bottom', ...(e.detail || {}) })
+    const onPrefs = (e) => setNavPrefs((current) => ({ layout: 'bottom', ...current, ...(e.detail || {}) }))
     window.addEventListener('sa-nav-prefs', onPrefs)
     return () => window.removeEventListener('sa-nav-prefs', onPrefs)
   }, [])
@@ -222,7 +222,7 @@ export default function Shell({ children, sections: sectionsProp }) {
         </main>
       </div>
 
-      {useBottom ? <OrbNavigation onCommand={() => setCommandOpen((value) => !value)} accessStatus={accessStatus} isOwner={!!(user?.isOwner || user?.role === 'owner' || user?.role === 'Owner')} /> : null}
+      {useBottom ? <OrbNavigation accessStatus={accessStatus} isOwner={!!(user?.isOwner || user?.role === 'owner' || user?.role === 'Owner')} navigationStyle={navPrefs.navigationStyle || 'command-hub'} /> : null}
 
       <DonateFab />
     </>

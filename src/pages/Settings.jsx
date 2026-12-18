@@ -42,6 +42,14 @@ export default function Settings() {
   const [bin, setBin] = useState([])
   const [health, setHealth] = useState(null)
   const [webhookJson, setWebhookJson] = useState('{"status":"paid","invoiceNumber":"","amount":0,"provider":"manual"}')
+  const [navigationStyle, setNavigationStyle] = useState(() => {
+    try {
+      const prefs = JSON.parse(localStorage.getItem('sa_nav_prefs') || '{}')
+      return prefs.navigationStyle === 'smart-dock' ? 'smart-dock' : 'command-hub'
+    } catch {
+      return 'command-hub'
+    }
+  })
   const [autoLockMinutes, setAutoLockMinutes] = useState(() => {
     const n = Number(readProfilePrefs(user).autoLockMinutes || 5)
     return [5, 15, 30].includes(n) ? String(n) : '5'
@@ -154,11 +162,24 @@ export default function Settings() {
     }
   }
 
+  const saveNavigationStyle = () => {
+    try {
+      const current = JSON.parse(localStorage.getItem('sa_nav_prefs') || '{}')
+      const next = { ...current, navigationStyle }
+      localStorage.setItem('sa_nav_prefs', JSON.stringify(next))
+      window.dispatchEvent(new CustomEvent('sa-nav-prefs', { detail: next }))
+      toast(navigationStyle === 'smart-dock' ? 'Smart Navigation Dock selected' : 'Command Hub selected', 'success')
+    } catch (error) {
+      toast(error?.message || 'Could not save navigation preference', 'error')
+    }
+  }
+
   const tabs = [
     { id: 'company', label: 'Company' },
     { id: 'data', label: 'Backup' },
     { id: 'cloud', label: 'Cloud' },
-    { id: 'look', label: 'Look' },
+    { id: 'look', label: 'Look & feel' },
+    { id: 'navigation', label: 'Navigation' },
     { id: 'display', label: 'Display' },
     { id: 'security', label: 'Security' },
     { id: 'business', label: 'Business tools' },
@@ -313,6 +334,46 @@ export default function Settings() {
           <div className="card form-grid" style={{ marginTop: 12 }}>
             <ThemePicker setTheme={setTheme} toast={toast} />
             <LayoutSettingsCard toast={toast} />
+          </div>
+        )}
+
+        {tab === 'navigation' && (
+          <div className="card form-grid" style={{ marginTop: 12 }}>
+            <div>
+              <h3 style={{ margin: '0 0 6px' }}>Orb navigation layout</h3>
+              <p className="muted" style={{ margin: 0 }}>Choose how the green orb opens your workspace menu. Both layouts use the same categories, tools, permissions and back navigation.</p>
+            </div>
+            <div role="radiogroup" aria-label="Choose navigation layout" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
+              <label htmlFor="navigation-command-hub" style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 16, border: navigationStyle === 'command-hub' ? '2px solid #20D98A' : '1px solid var(--border)', background: navigationStyle === 'command-hub' ? 'rgba(32,217,138,.08)' : 'var(--card)', cursor: 'pointer' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                  <input id="navigation-command-hub" type="radio" name="navigation-style" value="command-hub" checked={navigationStyle === 'command-hub'} onChange={() => setNavigationStyle('command-hub')} />
+                  <strong>Command Hub</strong>
+                  {navigationStyle === 'command-hub' ? <span style={{ marginLeft: 'auto', color: '#20D98A', fontSize: 11, fontWeight: 800 }}>SELECTED</span> : null}
+                </div>
+                <div aria-hidden="true" style={{ minHeight: 116, padding: 10, borderRadius: 12, background: 'linear-gradient(145deg,#0D2B20,#071B14)', display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 7, alignContent: 'center' }}>
+                  {['⌂','▤','♙','⚒','R','✉','▥','⚙'].map((icon, index) => <span key={index} style={{ minHeight: 40, display: 'grid', placeItems: 'center', borderRadius: 10, color: '#B8FFD9', background: 'rgba(32,217,138,.13)', border: '1px solid rgba(184,255,217,.15)', fontSize: 18 }}>{icon}</span>)}
+                </div>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>Category tile grid</span>
+                <span className="muted" style={{ fontSize: 12 }}>Opens with a clear grid of large category tiles. Choose one to show its tools in the same navigation frame, with a Back button.</span>
+              </label>
+              <label htmlFor="navigation-smart-dock" style={{ display: 'grid', gap: 10, padding: 14, borderRadius: 16, border: navigationStyle === 'smart-dock' ? '2px solid #20D98A' : '1px solid var(--border)', background: navigationStyle === 'smart-dock' ? 'rgba(32,217,138,.08)' : 'var(--card)', cursor: 'pointer' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                  <input id="navigation-smart-dock" type="radio" name="navigation-style" value="smart-dock" checked={navigationStyle === 'smart-dock'} onChange={() => setNavigationStyle('smart-dock')} />
+                  <strong>Smart Navigation Dock</strong>
+                  {navigationStyle === 'smart-dock' ? <span style={{ marginLeft: 'auto', color: '#20D98A', fontSize: 11, fontWeight: 800 }}>SELECTED</span> : null}
+                </div>
+                <div aria-hidden="true" style={{ minHeight: 116, padding: 10, borderRadius: 12, background: 'linear-gradient(145deg,#0D2B20,#071B14)', display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8 }}>
+                  <div style={{ display: 'grid', gap: 5 }}>{['Overview','Invoices','Clients','Jobs'].map((label) => <span key={label} style={{ display: 'grid', alignItems: 'center', padding: '4px 6px', borderRadius: 7, color: '#B8FFD9', background: 'rgba(32,217,138,.13)', fontSize: 9 }}>{label}</span>)}</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 6, alignContent: 'center' }}>{['▤','＋','▧','↗'].map((icon, index) => <span key={index} style={{ minHeight: 34, display: 'grid', placeItems: 'center', borderRadius: 9, color: '#B8FFD9', background: 'rgba(32,217,138,.13)', border: '1px solid rgba(184,255,217,.15)' }}>{icon}</span>)}</div>
+                </div>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>Category dock + tool panel</span>
+                <span className="muted" style={{ fontSize: 12 }}>Keeps categories in a compact dock beside the tools panel on larger screens, and adapts to a compact scrollable category strip on smaller phones.</span>
+              </label>
+            </div>
+            <p className="muted" style={{ fontSize: 12, margin: 0 }}>The orb remains the single entry point. Swipe up or tap it to open the menu. Your selection is saved on this device and applied immediately.</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+              <button type="button" className="btn btn-primary" onClick={saveNavigationStyle}>Save navigation layout</button>
+            </div>
           </div>
         )}
 
