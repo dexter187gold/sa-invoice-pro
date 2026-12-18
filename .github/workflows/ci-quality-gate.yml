@@ -45,5 +45,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install Flask pytest
           python -m pytest -q tests/test_license*.py
+      - name: Validate customer portal JavaScript
+        run: node --check client-portal/app.js
       - name: Validate Cloudflare Worker bundle
         run: npx wrangler@4 deploy --dry-run
