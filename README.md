@@ -1,4 +1,4 @@
-# SA Invoice Pro 6.83.0 — Smarter WA desk replies
+# SA Invoice Pro 6.85.0 — WA inbox responder restored
 
 **Invoicing, quotes, job cards, and WhatsApp-ready follow-ups for South African workshops and SMEs.**
 
@@ -13,14 +13,15 @@ npm run dev
 
 Build: `npm run build` (runs `ci-guard` prebuild — version sync + export check).
 
-## WhatsApp Smart Suggest (6.83)
+## WhatsApp Smart Suggest (6.85)
 
 Inbox → paste an inbound client message → Smart suggest:
 
-- **AI reply** (when signed into cloud) — polished ZA-tone desk reply generated from the message + open job/invoice context. Tighter rules: short, practical, *bold* key points, clear next step.
-- Keyword patterns (EN + AF) covering water damage, FRP, screens, batteries, quotes, payments, collections, POPIA, loaners, call-outs, and more.
+- Keyword patterns (EN + AF) covering water damage, FRP, screens, batteries, quotes, payments, collections, POPIA, loaners, call-outs, hours, complaints, appointments, and more. Best match first.
+- Fallback general reply if nothing matches.
+- Open wa.me pre-filled or copy text.
 
-Falls back cleanly if AI is unavailable.
+Cloud AI polish (when signed in) can layer on top of these patterns.
 
 ## Cloud
 
