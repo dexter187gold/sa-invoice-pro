@@ -1,1 +1,231 @@
-PLACEHOLDER
+/**
+ * WhatsApp suggested replies for SA Invoice Pro (P6/P7).
+ * Pure helpers — open wa.me with pre-filled ZA-tone messages.
+ * Tone: friendly, clear, English-first with short Afrikaans options.
+ * Supports both outbound status and inbound message response suggestions.
+ * Offline-first keyword patterns; AI layer can wrap this later.
+ */
+import { toWaNumber } from './share.js'
+
+export function openWhatsApp(phone, text) {
+  const wa = toWaNumber(phone)
+  const url = wa
+    ? `https://wa.me/${wa}?text=${encodeURIComponent(text || '')}`
+    : `https://wa.me/?text=${encodeURIComponent(text || '')}`
+  if (typeof window !== 'undefined') {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+  return !!wa
+}
+
+export function waLink(phone, text) {
+  const wa = toWaNumber(phone)
+  return wa
+    ? `https://wa.me/${wa}?text=${encodeURIComponent(text || '')}`
+    : `https://wa.me/?text=${encodeURIComponent(text || '')}`
+}
+
+function clientName(client = {}) {
+  return String(client.name || client.fullName || 'there').split(' ')[0]
+}
+
+function shopName(company = {}) {
+  return company.name || 'our workshop'
+}
+
+function deviceLabel(job) {
+  return job?.devices || job?.title || job?.device || job?.subject || 'device'
+}
+
+/**
+ * Keyword-aware suggestions for inbound WhatsApp messages from clients.
+ * Context-aware when job / invoice are passed.
+ * Patterns are prioritised (higher number = more specific / urgent) so the best match appears first.
+ * Full expanded pack covering common SA phone / IT repair desk queries.
+ */
+const INBOUND_PATTERNS = [
+  {
+    priority: 100,
+    label: 'Water damage',
+    re: /water|liquid|wet|rain|water damage|dropped in water|liquid damage|in the pool|in the bath/,
+    text: (name, device) =>
+      `Hi ${name}, please switch the *${device}* off immediately and do not charge it.\n\nBring it in as soon as possible — the sooner we open it, the better the chance of saving data and the board.`,
+    af: (name) =>
+      `Hi ${name}, skakel die toestel af en bring dit so gou as moontlik in. Moenie laai nie.`,
+  },
+  {
+    priority: 95,
+    label: 'FRP / Google lock',
+    re: /frp|google lock|google account|locked out|forgot google|activation lock|factory reset protection/,
+    text: (name, device) =>
+      `Hi ${name}, for *${device}* FRP / Google lock we need the original Google account details or proof of ownership.\n\nBring the device + any proof (box, receipt, ID) and we can check options on the bench.`,
+    af: (name) =>
+      `Hi ${name}, vir FRP / Google lock het ons die oorspronklike Google-rekening of bewys van eienaarskap nodig.`,
+  },
+  {
+    priority: 90,
+    label: 'Screen cracked / broken',
+    re: /screen|cracked|broken screen|display|touch not working|black screen|smashed/,
+    text: (name, device) =>
+      `Hi ${name}, for a cracked / broken screen on *${device}* we can quote once we see it.\n\nBring it in (or send a clear photo of the damage) and we will check parts availability same day where possible.`,
+    af: (name) =>
+      `Hi ${name}, bring die toestel in (of stuur ’n foto) sodat ons ’n kwotasie vir die skerm kan gee.`,
+  },
+  {
+    priority: 88,
+    label: 'Battery / not charging',
+    re: /battery|not charging|won.?t charge|dies fast|swelling|bloated|power issue/,
+    text: (name, device) =>
+      `Hi ${name}, battery / charging issues on *${device}* are common.\n\nBring it in so we can test the battery and charging port. Most replacements are done same day if we have stock.`,
+    af: (name) =>
+      `Hi ${name}, bring dit in sodat ons die battery en laaipoort kan toets.`,
+  },
+  {
+    priority: 85,
+    label: 'Quote / price',
+    re: /quote|price|how much|cost|kwotasie|prys|hoeveel/,
+    text: (name, device) =>
+      `Hi ${name}, for an accurate quote on *${device}* we need to see the unit (or clear photos + model).\n\nReply with the model + what is wrong, or bring it in and we will quote on the spot.`,
+    af: (name) =>
+      `Hi ${name}, stuur die model en wat fout is, of bring dit in vir ’n kwotasie.`,
+  },
+  {
+    priority: 82,
+    label: 'Payment / paid',
+    re: /paid|payment|proof of payment|pop|eft|transferred|betaal/,
+    text: (name) =>
+      `Hi ${name}, thank you for the payment.\n\nPlease send the proof of payment (screenshot or reference) so we can match it and release the device / invoice.`,
+    af: (name) =>
+      `Hi ${name}, dankie vir die betaling. Stuur asseblief die bewys van betaling.`,
+  },
+  {
+    priority: 80,
+    label: 'Collection / ready',
+    re: /ready|collect|pickup|when can i fetch|afhaal|gereed/,
+    text: (name, device, status) =>
+      `Hi ${name}, *${device}* status: *${status}*.\n\nIf it is ready we will confirm collection times. Reply with a preferred time and we will hold it for you.`,
+    af: (name) =>
+      `Hi ${name}, laat weet wanneer jy kan kom afhaal.`,
+  },
+  {
+    priority: 78,
+    label: 'ETA / how long',
+    re: /how long|eta|when will it be ready|turnaround|how soon|hoe lank/,
+    text: (name, device) =>
+      `Hi ${name}, typical turnaround on *${device}* is same day to next day once we have parts and diagnose.\n\nWe will update you as soon as we open it. Reply if you need it urgently.`,
+    af: (name) =>
+      `Hi ${name}, gewoonlik dieselfde dag tot volgende dag. Ons laat weet.`,
+  },
+  {
+    priority: 75,
+    label: 'Hours / open',
+    re: /hours|open|when are you open|opening times|ure|oop/,
+    text: (name, shop) =>
+      `Hi ${name}, *${shop}* is open:\nMon–Fri 08:30–17:00\nSat 09:00–13:00\n\nReply if you need a specific slot or directions.`,
+    af: (name) =>
+      `Hi ${name}, ons is Ma–Vr 08:30–17:00 en Sa 09:00–13:00 oop.`,
+  },
+  {
+    priority: 72,
+    label: 'Complaint / unhappy',
+    re: /complaint|unhappy|not happy|bad service|still broken|same problem|klagte/,
+    text: (name, shop) =>
+      `Hi ${name}, sorry to hear that. Please reply with the job reference and what is still wrong.\n\nWe will check it again under warranty / good will at *${shop}*. Bring it in when you can.`,
+    af: (name) =>
+      `Hi ${name}, jammer om dit te hoor. Bring dit terug sodat ons dit weer kan kyk.`,
+  },
+  {
+    priority: 70,
+    label: 'Appointment / booking',
+    re: /appointment|book|booking|slot|when can i come|afspraak/,
+    text: (name, shop) =>
+      `Hi ${name}, we can book you in at *${shop}*.\n\nReply with preferred day + time and we will confirm a slot.`,
+    af: (name) =>
+      `Hi ${name}, stuur ’n dag en tyd wat vir jou werk.`,
+  },
+  {
+    priority: 68,
+    label: 'Loaner / swap',
+    re: /loaner|loan phone|swap|temporary phone|leen/,
+    text: (name) =>
+      `Hi ${name}, we do have loaners / swaps available depending on stock.\n\nBring your device in and we will see what we can do while we repair yours.`,
+    af: (name) =>
+      `Hi ${name}, ons het soms leentoestelle. Bring jou een in sodat ons kan kyk.`,
+  },
+  {
+    priority: 65,
+    label: 'POPIA / privacy',
+    re: /popia|privacy|data|personal information|delete my data/,
+    text: (name, shop) =>
+      `Hi ${name}, we handle client data under POPIA. We only keep what is needed for the job and invoices.\n\nReply if you want a copy or to request deletion of specific records at *${shop}*.`,
+    af: (name) =>
+      `Hi ${name}, ons hanteer jou data volgens POPIA. Laat weet as jy iets wil uitvee.`,
+  },
+  {
+    priority: 60,
+    label: 'Call-out / on-site',
+    re: /call.?out|on.?site|come to me|home visit|office visit|callout/,
+    text: (name, shop) =>
+      `Hi ${name}, we do on-site / call-outs for certain jobs.\n\nReply with your area + what needs doing and we will confirm availability and a call-out fee from *${shop}*.`,
+    af: (name) =>
+      `Hi ${name}, stuur jou area en wat gedoen moet word vir ’n call-out.`,
+  },
+  {
+    priority: 55,
+    label: 'General status',
+    re: /status|update|any news|where is my|how is it going/,
+    text: (name, device, status) =>
+      `Hi ${name}, update on your *${device}*:\nStatus: *${status}*\n\nReply here if you need more detail or a collection time.`,
+    af: (name) =>
+      `Hi ${name}, status is in progress. Laat weet as jy meer detail nodig het.`,
+  },
+]
+
+export function suggestInboundReplies({ message = '', client = {}, company = {}, job, invoice } = {}) {
+  const text = String(message || '').toLowerCase()
+  const name = clientName(client)
+  const shop = shopName(company)
+  const device = deviceLabel(job)
+  const status = job?.status ? String(job.status).replace(/_/g, ' ') : 'in progress'
+
+  const matches = INBOUND_PATTERNS.filter((p) => p.re.test(text))
+    .sort((a, b) => b.priority - a.priority)
+    .slice(0, 6)
+
+  const replies = matches.map((p) => {
+    const en = typeof p.text === 'function' ? p.text(name, device, status, shop) : p.text
+    const af = p.af ? (typeof p.af === 'function' ? p.af(name, device, status, shop) : p.af) : ''
+    return {
+      label: p.label,
+      priority: p.priority,
+      text: en,
+      af,
+      wa: waLink(client.phone || client.mobile || '', en),
+      waAf: af ? waLink(client.phone || client.mobile || '', af) : '',
+    }
+  })
+
+  // Fallback if nothing matched
+  if (!replies.length) {
+    const fallback = `Hi ${name}, thanks for the message.\n\nWe received it at *${shop}*. Reply with more detail (device model + what is wrong) or bring it in and we will assist.`
+    replies.push({
+      label: 'General reply',
+      priority: 10,
+      text: fallback,
+      af: `Hi ${name}, dankie vir die boodskap. Stuur meer detail of bring die toestel in.`,
+      wa: waLink(client.phone || client.mobile || '', fallback),
+      waAf: waLink(client.phone || client.mobile || '', `Hi ${name}, dankie vir die boodskap.`),
+    })
+  }
+
+  return replies
+}
+
+/** Convenience for job status outbound */
+export function jobStatusReply({ job, client, company, status } = {}) {
+  const name = clientName(client)
+  const shop = shopName(company)
+  const device = deviceLabel(job)
+  const st = String(status || job?.status || 'in progress').replace(/_/g, ' ')
+  return `Hi ${name}, update from *${shop}* on your *${device}*:\n\nStatus: *${st}*\nRef: ${job?.number || job?.id || '—'}\n\nReply on this chat if you have questions.`
+}
