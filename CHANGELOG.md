@@ -1,3 +1,13 @@
+## 6.85.0
+
+### Fixed
+- Restored `src/lib/whatsappResponder.js` (was PLACEHOLDER — broke Inbox Smart Suggest + exports). Full ZA-tone inbound pattern pack (water damage, FRP, screen, battery, quote, payment, collection, hours, complaint, appointment, loaner, POPIA, call-out, general status + fallback).
+- Version alignment across package.json, config.js, version.json, README, CHANGELOG.
+
+### Notes
+- Inbox → paste client WhatsApp message → ranked EN + AF suggestions → open wa.me or copy. Offline-first pure helpers.
+- App version **6.85.0**.
+
 ## 6.83.0
 
 ### Improved
