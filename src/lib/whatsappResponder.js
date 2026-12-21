@@ -63,6 +63,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, vir FRP / Google lock het ons die oorspronklike Google-rekening of bewys van eienaarskap nodig.`,
   },
   {
+    priority: 92,
+    label: 'Data recovery',
+    re: /data|photos|pictures|deleted|recovery|backup|lost photos|can you recover/,
+    text: (name, device) =>
+      `Hi ${name}, for data recovery on *${device}* bring it in powered off if possible.\n\nWe will check if the board and storage are still accessible. Success depends on the damage — we quote after diagnosis.`,
+    af: (name) =>
+      `Hi ${name}, bring die toestel in (afgeskakel) sodat ons kan kyk of data herwin kan word.`,
+  },
+  {
     priority: 90,
     label: 'Screen cracked / broken',
     re: /screen|cracked|broken screen|display|touch not working|black screen|smashed/,
@@ -79,6 +88,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, battery / charging issues on *${device}* are common.\n\nBring it in so we can test the battery and charging port. Most replacements are done same day if we have stock.`,
     af: (name) =>
       `Hi ${name}, bring dit in sodat ons die battery en laaipoort kan toets.`,
+  },
+  {
+    priority: 87,
+    label: 'Software / update / stuck',
+    re: /update|software|stuck|logo|boot loop|frozen|not turning on|black screen after|ios|android update/,
+    text: (name, device) =>
+      `Hi ${name}, software / update issues on *${device}* are often fixable on the bench.\n\nBring it in (and the charger) so we can diagnose. Reply with the exact model and what happens when you switch it on.`,
+    af: (name) =>
+      `Hi ${name}, bring dit in sodat ons die sagteware / opdatering kan kyk.`,
   },
   {
     priority: 85,
@@ -117,6 +135,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, gewoonlik dieselfde dag tot volgende dag. Ons laat weet.`,
   },
   {
+    priority: 76,
+    label: 'Warranty / still broken',
+    re: /warranty|guarantee|still broken|same problem|came back|under warranty/,
+    text: (name, device) =>
+      `Hi ${name}, sorry it is still not right. Bring the *${device}* back with the job card / receipt and we will check it under warranty or good will.\n\nReply with the job reference if you have it.`,
+    af: (name) =>
+      `Hi ${name}, bring dit terug met die kwitansie sodat ons dit weer kan kyk.`,
+  },
+  {
     priority: 75,
     label: 'Hours / open',
     re: /hours|open|when are you open|opening times|ure|oop/,
@@ -124,6 +151,24 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, *${shop}* is open:\nMon–Fri 08:30–17:00\nSat 09:00–13:00\n\nReply if you need a specific slot or directions.`,
     af: (name) =>
       `Hi ${name}, ons is Ma–Vr 08:30–17:00 en Sa 09:00–13:00 oop.`,
+  },
+  {
+    priority: 74,
+    label: 'Parts / stock',
+    re: /parts|stock|available|do you have|in stock|onderdele/,
+    text: (name, device) =>
+      `Hi ${name}, for *${device}* parts we check stock on the day.\n\nReply with the exact model and what needs replacing and we will confirm availability and price.`,
+    af: (name) =>
+      `Hi ${name}, stuur die model en wat gebreek is sodat ons voorraad kan check.`,
+  },
+  {
+    priority: 73,
+    label: 'Deposit / upfront',
+    re: /deposit|upfront|pay first|how much deposit|deposito/,
+    text: (name) =>
+      `Hi ${name}, for most repairs we take a deposit or full payment on collection depending on the job.\n\nBring the device in and we will quote and confirm the next step.`,
+    af: (name) =>
+      `Hi ${name}, bring die toestel in — ons gee ’n kwotasie en bevestig deposito.`,
   },
   {
     priority: 72,
@@ -153,6 +198,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, ons het soms leentoestelle. Bring jou een in sodat ons kan kyk.`,
   },
   {
+    priority: 66,
+    label: 'iPhone specific',
+    re: /iphone|ios|apple id|find my|icloud/,
+    text: (name, device) =>
+      `Hi ${name}, for *${device}* (iPhone) please make sure Find My / Activation Lock is off if you can, or bring proof of ownership.\n\nBring it in and we will diagnose the issue on the bench.`,
+    af: (name) =>
+      `Hi ${name}, vir iPhone bring dit in — ons kyk die probleem op die bank.`,
+  },
+  {
     priority: 65,
     label: 'POPIA / privacy',
     re: /popia|privacy|data|personal information|delete my data/,
@@ -162,6 +216,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, ons hanteer jou data volgens POPIA. Laat weet as jy iets wil uitvee.`,
   },
   {
+    priority: 64,
+    label: 'Samsung specific',
+    re: /samsung|knox|one ui|galaxy/,
+    text: (name, device) =>
+      `Hi ${name}, for *${device}* (Samsung) bring it in so we can check the issue and parts.\n\nReply with the exact model (e.g. S23, A54) for a faster quote.`,
+    af: (name) =>
+      `Hi ${name}, stuur die Samsung model en bring dit in vir ’n check.`,
+  },
+  {
     priority: 60,
     label: 'Call-out / on-site',
     re: /call.?out|on.?site|come to me|home visit|office visit|callout/,
@@ -169,6 +232,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, we do on-site / call-outs for certain jobs.\n\nReply with your area + what needs doing and we will confirm availability and a call-out fee from *${shop}*.`,
     af: (name) =>
       `Hi ${name}, stuur jou area en wat gedoen moet word vir ’n call-out.`,
+  },
+  {
+    priority: 58,
+    label: 'Load shedding',
+    re: /load.?shedding|eskom|power|stage|blackout|no electricity/,
+    text: (name, shop) =>
+      `Hi ${name}, we are open during normal hours and keep going as best we can with load shedding.\n\nReply with preferred time and we will try to hold a slot at *${shop}*.`,
+    af: (name) =>
+      `Hi ${name}, ons is oop tydens normale ure. Stuur ’n tyd wat werk.`,
   },
   {
     priority: 55,

@@ -3,11 +3,13 @@ import { useApp } from '../context/AppContext'
 import { PageFade } from '../components/ui'
 import { suggestInboundReplies, openWhatsApp } from '../lib/whatsappResponder'
 import { toWaNumber } from '../lib/share'
+import Sync from '../lib/sync'
 
 export default function Inbox() {
-  const { clients = [], company, toast } = useApp()
+  const { clients = [], tickets = [], company, toast } = useApp()
   const [message, setMessage] = useState('')
   const [clientId, setClientId] = useState('')
+  const [jobId, setJobId] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [busy, setBusy] = useState(false)
 
@@ -16,9 +18,14 @@ export default function Inbox() {
     [clients, clientId],
   )
 
+  const job = useMemo(
+    () => tickets.find((t) => t.id === jobId) || null,
+    [tickets, jobId],
+  )
+
   const phone = client?.phone || client?.mobile || ''
 
-  const generate = () => {
+  const generatePatterns = () => {
     if (!message.trim()) {
       toast?.('Paste a client message first', 'info')
       return
@@ -29,11 +36,57 @@ export default function Inbox() {
         message,
         client: client || {},
         company: company || {},
+        job,
       })
       setSuggestions(replies)
-      toast?.(`${replies.length} suggestion${replies.length === 1 ? '' : 's'} ready`, 'success')
+      toast?.(`${replies.length} pattern suggestion${replies.length === 1 ? '' : 's'} ready`, 'success')
     } catch (e) {
       toast?.(e?.message || 'Could not generate suggestions', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const generateAI = async () => {
+    if (!message.trim()) {
+      toast?.('Paste a client message first', 'info')
+      return
+    }
+    if (!Sync.isLoggedIn()) {
+      toast?.('Sign in to cloud for AI Smart Suggest. Using patterns instead.', 'info')
+      generatePatterns()
+      return
+    }
+    setBusy(true)
+    try {
+      const name = client?.name || client?.fullName || 'there'
+      const shop = company?.name || 'our workshop'
+      const device = job?.devices || job?.title || job?.device || 'device'
+      const status = job?.status ? String(job.status).replace(/_/g, ' ') : ''
+      const prompt = `You are the desk assistant for ${shop}, a South African phone / IT repair workshop. Generate ONE short, practical WhatsApp reply to this client message. ZA tone: friendly, clear, no fluff. Use *bold* for key points. End with a clear next step. Prefer English; include a short Afrikaans version only if the inbound message is clearly Afrikaans.\n\nClient: ${name}\nDevice/job: ${device}${status ? ` (status: ${status})` : ''}\n\nInbound message:\n${message}\n\nReply in this format:\nEN:\n[your English reply]\n\nAF:\n[optional Afrikaans if relevant, else leave blank]`
+
+      const result = await Sync.askAssistant([{ role: 'user', content: prompt }])
+      const aiText = result?.answer || ''
+      const patterns = suggestInboundReplies({
+        message,
+        client: client || {},
+        company: company || {},
+        job,
+      })
+
+      const aiReply = {
+        label: 'AI Smart Suggest',
+        priority: 110,
+        text: aiText.split(/\nAF:/i)[0]?.replace(/^EN:\s*/i, '').trim() || aiText,
+        af: (aiText.match(/AF:\s*([\s\S]*)/i) || [])[1]?.trim() || '',
+        isAI: true,
+      }
+
+      setSuggestions([aiReply, ...patterns])
+      toast?.('AI reply + patterns ready', 'success')
+    } catch (e) {
+      toast?.(e?.message || 'AI unavailable — falling back to patterns', 'info')
+      generatePatterns()
     } finally {
       setBusy(false)
     }
@@ -54,7 +107,7 @@ export default function Inbox() {
         <div>
           <h1>WhatsApp inbox</h1>
           <p className="subtitle">
-            Paste an inbound client message · get ranked ZA-tone suggestions (EN + AF) · open wa.me pre-filled
+            Paste inbound client message · AI Smart Suggest (cloud) or keyword patterns (EN + AF) · open wa.me
           </p>
         </div>
       </div>
@@ -73,6 +126,18 @@ export default function Inbox() {
         </label>
 
         <label className="stack" style={{ gap: 4 }}>
+          <span className="muted" style={{ fontSize: 12 }}>Job / ticket (optional — better context)</span>
+          <select className="input" value={jobId} onChange={(e) => setJobId(e.target.value)}>
+            <option value="">No job selected</option>
+            {tickets.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.number || t.title || t.id} {t.status ? `· ${t.status}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="stack" style={{ gap: 4 }}>
           <span className="muted" style={{ fontSize: 12 }}>Inbound message</span>
           <textarea
             className="input"
@@ -85,8 +150,11 @@ export default function Inbox() {
         </label>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={generate}>
-            {busy ? 'Generating…' : 'Suggest replies'}
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={generateAI}>
+            {busy ? 'Generating…' : 'Smart Suggest (AI)'}
+          </button>
+          <button type="button" className="btn btn-outline" disabled={busy} onClick={generatePatterns}>
+            Patterns only
           </button>
           <button
             type="button"
@@ -99,15 +167,20 @@ export default function Inbox() {
             Clear
           </button>
         </div>
+        {!Sync.isLoggedIn() && (
+          <div className="muted" style={{ fontSize: 12 }}>
+            Sign in to cloud for AI replies. Patterns work offline.
+          </div>
+        )}
       </div>
 
       {suggestions.length > 0 && (
         <div>
           <h3 style={{ margin: '0 0 8px' }}>Suggestions</h3>
           {suggestions.map((s, i) => (
-            <div key={i} className="card" style={{ marginBottom: 10, padding: 14 }}>
+            <div key={i} className="card" style={{ marginBottom: 10, padding: 14, borderLeft: s.isAI ? '4px solid var(--accent)' : undefined }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <strong>{s.label}</strong>
+                <strong>{s.label}{s.isAI ? ' · cloud' : ''}</strong>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {phone && (
                     <button
@@ -173,7 +246,7 @@ export default function Inbox() {
 
       {!suggestions.length && (
         <div className="card muted" style={{ fontSize: 13 }}>
-          Paste a message and hit Suggest. Patterns cover water damage, FRP, screens, batteries, quotes, payments, collections, hours, and more. Best match appears first.
+          Paste a message and hit Smart Suggest. AI (when signed in) produces a polished desk reply; patterns cover water damage, FRP, screens, batteries, data recovery, software, warranty, quotes, payments, collections, hours, and more. Best match first.
         </div>
       )}
     </PageFade>

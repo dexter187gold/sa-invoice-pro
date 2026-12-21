@@ -1,4 +1,4 @@
-# SA Invoice Pro 6.85.0 — WA inbox responder restored
+# SA Invoice Pro 6.86.0 — WA inbox AI Smart Suggest + expanded patterns
 
 **Invoicing, quotes, job cards, and WhatsApp-ready follow-ups for South African workshops and SMEs.**
 
@@ -13,15 +13,14 @@ npm run dev
 
 Build: `npm run build` (runs `ci-guard` prebuild — version sync + export check).
 
-## WhatsApp Smart Suggest (6.85)
+## WhatsApp Smart Suggest (6.86)
 
-Inbox → paste an inbound client message → Smart suggest:
+Inbox → paste an inbound client message → Smart Suggest:
 
-- Keyword patterns (EN + AF) covering water damage, FRP, screens, batteries, quotes, payments, collections, POPIA, loaners, call-outs, hours, complaints, appointments, and more. Best match first.
-- Fallback general reply if nothing matches.
-- Open wa.me pre-filled or copy text.
-
-Cloud AI polish (when signed in) can layer on top of these patterns.
+- **AI layer** (when signed in to cloud): polished ZA-tone desk reply with next-step, prioritised first.
+- Keyword patterns (EN + AF) covering water damage, FRP, data recovery, software/update, screens, batteries, warranty, parts, quotes, payments, collections, hours, complaints, appointments, loaners, POPIA, call-outs, load shedding, iPhone/Samsung, and more. Best match first.
+- Optional job/ticket context for better replies.
+- Open wa.me pre-filled or copy text. Patterns work fully offline.
 
 ## Cloud
 
