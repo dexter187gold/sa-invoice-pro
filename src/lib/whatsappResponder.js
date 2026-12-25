@@ -99,6 +99,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, bring dit in sodat ons die sagteware / opdatering kan kyk.`,
   },
   {
+    priority: 86,
+    label: 'Quote accepted',
+    re: /accept|accepted|go ahead|proceed|yes please|ok go|approve|approved the quote|kwotasie aanvaar/,
+    text: (name, device) =>
+      `Hi ${name}, thanks — we will proceed with the quote on *${device}*.\n\nBring it in (or confirm drop-off time) and we will start as soon as it arrives. Reply with any preferred time.`,
+    af: (name) =>
+      `Hi ${name}, dankie — ons gaan voort met die kwotasie. Bring dit in of bevestig ’n tyd.`,
+  },
+  {
     priority: 85,
     label: 'Quote / price',
     re: /quote|price|how much|cost|kwotasie|prys|hoeveel/,
@@ -106,6 +115,24 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, for an accurate quote on *${device}* we need to see the unit (or clear photos + model).\n\nReply with the model + what is wrong, or bring it in and we will quote on the spot.`,
     af: (name) =>
       `Hi ${name}, stuur die model en wat fout is, of bring dit in vir ’n kwotasie.`,
+  },
+  {
+    priority: 84,
+    label: 'Bringing it in / drop-off',
+    re: /bring it|bringing|drop.?off|drop off|coming in|on my way|in a bit|later today|vandag|bring dit/,
+    text: (name, device, status, shop) =>
+      `Hi ${name}, perfect — bring the *${device}* to *${shop}* when you can.\n\nWe are open Mon–Fri 08:30–17:00 and Sat 09:00–13:00. Reply with an approximate time and we will hold a spot.`,
+    af: (name) =>
+      `Hi ${name}, bring dit in wanneer jy kan. Stuur ’n tyd en ons hou ’n plek.`,
+  },
+  {
+    priority: 83,
+    label: 'Payment link',
+    re: /payment link|pay link|link to pay|can i pay|how do i pay|online payment|betaal link/,
+    text: (name) =>
+      `Hi ${name}, I can send a payment link for the outstanding amount.\n\nReply with the invoice number or confirm the amount and I will share the link here.`,
+    af: (name) =>
+      `Hi ${name}, ek kan ’n betaalskakel stuur. Bevestig die faktuur of bedrag.`,
   },
   {
     priority: 82,
@@ -117,13 +144,13 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, dankie vir die betaling. Stuur asseblief die bewys van betaling.`,
   },
   {
-    priority: 80,
-    label: 'Collection / ready',
-    re: /ready|collect|pickup|when can i fetch|afhaal|gereed/,
+    priority: 81,
+    label: 'Ready for collection',
+    re: /ready|collect|pickup|when can i fetch|afhaal|gereed|is it done|finished|complete/,
     text: (name, device, status) =>
-      `Hi ${name}, *${device}* status: *${status}*.\n\nIf it is ready we will confirm collection times. Reply with a preferred time and we will hold it for you.`,
+      `Hi ${name}, *${device}* is *${status || 'ready for collection'}*.\n\nReply with a preferred collection time and we will hold it for you. Bring the job card or receipt if you have it.`,
     af: (name) =>
-      `Hi ${name}, laat weet wanneer jy kan kom afhaal.`,
+      `Hi ${name}, dit is gereed. Laat weet wanneer jy kan kom afhaal.`,
   },
   {
     priority: 78,

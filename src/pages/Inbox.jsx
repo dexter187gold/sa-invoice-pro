@@ -1,9 +1,20 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, useEffect } from 'react'
 import { useApp } from '../context/AppContext'
 import { PageFade } from '../components/ui'
 import { suggestInboundReplies, openWhatsApp } from '../lib/whatsappResponder'
 import { toWaNumber } from '../lib/share'
 import Sync from '../lib/sync'
+
+function extractPhone(text) {
+  if (!text) return ''
+  const cleaned = String(text).replace(/[^0-9+]/g, ' ')
+  const matches = cleaned.match(/(?:\+?27|0)?[0-9]{9,11}/g) || []
+  for (const m of matches) {
+    const wa = toWaNumber(m)
+    if (wa && wa.length >= 11) return wa
+  }
+  return ''
+}
 
 export default function Inbox() {
   const { clients = [], tickets = [], company, toast } = useApp()
@@ -24,6 +35,21 @@ export default function Inbox() {
   )
 
   const phone = client?.phone || client?.mobile || ''
+
+  // Auto-match client from phone number in the pasted message
+  useEffect(() => {
+    if (clientId || !message.trim()) return
+    const detected = extractPhone(message)
+    if (!detected) return
+    const match = clients.find((c) => {
+      const p = toWaNumber(c.phone || c.mobile || '')
+      return p && p === detected
+    })
+    if (match) {
+      setClientId(match.id)
+      toast?.(`Matched client from message: ${match.name || match.fullName || 'client'}`, 'info')
+    }
+  }, [message, clients, clientId, toast])
 
   const generatePatterns = () => {
     if (!message.trim()) {
@@ -114,7 +140,7 @@ export default function Inbox() {
 
       <div className="card form-grid" style={{ marginBottom: 12 }}>
         <label className="stack" style={{ gap: 4 }}>
-          <span className="muted" style={{ fontSize: 12 }}>Client (optional — fills name & phone)</span>
+          <span className="muted" style={{ fontSize: 12 }}>Client (optional — fills name & phone; auto-matches from message phone when possible)</span>
           <select className="input" value={clientId} onChange={(e) => setClientId(e.target.value)}>
             <option value="">No client selected</option>
             {clients.map((c) => (
@@ -246,7 +272,7 @@ export default function Inbox() {
 
       {!suggestions.length && (
         <div className="card muted" style={{ fontSize: 13 }}>
-          Paste a message and hit Smart Suggest. AI (when signed in) produces a polished desk reply; patterns cover water damage, FRP, screens, batteries, data recovery, software, warranty, quotes, payments, collections, hours, and more. Best match first.
+          Paste a message and hit Smart Suggest. AI (when signed in) produces a polished desk reply; patterns cover water damage, FRP, screens, batteries, data recovery, software, warranty, quotes, payments, collections, hours, and more. Best match first. Phone numbers in the message can auto-select a client.
         </div>
       )}
     </PageFade>

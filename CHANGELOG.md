@@ -1,3 +1,17 @@
+## 6.87.0
+
+### Added
+- WhatsApp Inbox extra patterns: quote accepted, bringing it in / drop-off, payment link request, stronger ready-for-collection.
+- Inbox phone auto-match: scans pasted message for a SA number and pre-selects a matching client when found.
+
+### Improved
+- ZA desk tone kept short, practical, *bold* key points, clear next step.
+- Version alignment across package.json, config.js, version.json, README, CHANGELOG.
+
+### Notes
+- Paste client WhatsApp in Inbox → Smart Suggest (AI) or Patterns only. AI requires cloud sign-in; patterns work offline. Phone in message can auto-fill client.
+- App version **6.87.0**.
+
 ## 6.86.0
 
 ### Added
