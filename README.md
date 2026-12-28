@@ -1,4 +1,4 @@
-# SA Invoice Pro 6.87.0 — WA inbox extra patterns + phone auto-match
+# SA Invoice Pro 6.88.0 — WA Inbox Cloud send + extra patterns
 
 **Invoicing, quotes, job cards, and WhatsApp-ready follow-ups for South African workshops and SMEs.**
 
@@ -13,15 +13,15 @@ npm run dev
 
 Build: `npm run build` (runs `ci-guard` prebuild — version sync + export check).
 
-## WhatsApp Smart Suggest (6.87)
+## WhatsApp Smart Suggest (6.88)
 
 Inbox → paste an inbound client message → Smart Suggest:
 
 - **AI layer** (when signed in to cloud): polished ZA-tone desk reply with next-step, prioritised first.
-- Keyword patterns (EN + AF) covering water damage, FRP, data recovery, software/update, screens, batteries, warranty, parts, quotes (incl. accepted), drop-off, payment links, payments, collections/ready, hours, complaints, appointments, loaners, POPIA, call-outs, load shedding, iPhone/Samsung, and more. Best match first.
+- Keyword patterns (EN + AF) covering water damage, FRP, data recovery, software/update, screens, batteries, warranty, parts (incl. ordered ETA), quotes (incl. accepted), drop-off, payment links, payments, collections/ready, invoice/account queries, cancel/reschedule, hours, complaints, appointments, loaners, POPIA, call-outs, load shedding, iPhone/Samsung, and more. Best match first.
 - Phone number in the pasted message can auto-select a matching client.
 - Optional job/ticket context for better replies.
-- Open wa.me pre-filled or copy text. Patterns work fully offline.
+- **Send Cloud** (when Meta credentials configured) or open wa.me / copy. Patterns work fully offline.
 
 ## Cloud
 

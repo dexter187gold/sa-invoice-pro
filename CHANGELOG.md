@@ -1,3 +1,18 @@
+## 6.88.0
+
+### Added
+- WhatsApp Inbox: one-tap **Send Cloud** on every suggestion (uses Meta Cloud API when credentials are configured; falls back cleanly).
+- Extra inbound patterns: invoice/account query, parts ordered / ETA, cancel or reschedule.
+- Cloud status note in Inbox header area.
+
+### Improved
+- ZA desk tone kept short, practical, *bold* key points, clear next step.
+- Version alignment across package.json, config.js, version.json, README, CHANGELOG.
+
+### Notes
+- Paste client WhatsApp in Inbox → Smart Suggest (AI) or Patterns only → Send Cloud or open wa.me. AI requires cloud sign-in; patterns work offline. Phone in message can auto-fill client.
+- App version **6.88.0**.
+
 ## 6.87.0
 
 ### Added

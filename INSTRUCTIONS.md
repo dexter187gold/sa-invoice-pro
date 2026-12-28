@@ -8,7 +8,7 @@
 **Sync server:** https://saip-sync.onrender.com  
 **License server:** https://sa-invoice-license.onrender.com  
 **Frontend:** Cloudflare Pages / Workers (static Vite `dist/`)  
-**Current version:** 6.85.0 (WA inbox responder restored)
+**Current version:** 6.88.0 (WA Inbox Cloud send + extra patterns)
 
 ---
 
@@ -54,9 +54,9 @@ Offline: SPA queues decisions in `localStorage` (`saip_portal_decisions_v1`); Qu
 
 ## Current priority slice
 
-**WhatsApp-first desk (just restored 6.85.0)**
-- Inbox Smart Suggest (patterns restored — was PLACEHOLDER).
-- Next: Cloud API two-way (webhook inbound → Inbox), AI polish layer when signed in, bank CSV match UX, P4 portal approve-quote polish, Playwright coverage.
+**WhatsApp-first desk (6.88.0)**
+- Inbox Smart Suggest (AI + patterns) + one-tap Cloud API send from suggestions.
+- Next: Cloud API two-way (webhook inbound → Inbox), bank CSV match UX depth, P4 portal approve-quote polish, Playwright coverage.
 
 **Professional payments foundation**
 - Paystack is the primary rail (Payment Pages for fast start, Inline JS + webhooks for portal).
@@ -90,4 +90,4 @@ Grok does not store passwords; ask owner to set secrets in host dashboards.
 
 ---
 
-*Last updated 2026-12-20 — 6.85.0 WA responder restore.*
+*Last updated 2026-12-28 — 6.88.0 WA Inbox Cloud send.*

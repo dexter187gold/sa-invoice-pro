@@ -153,6 +153,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, dit is gereed. Laat weet wanneer jy kan kom afhaal.`,
   },
   {
+    priority: 79,
+    label: 'Invoice / account query',
+    re: /invoice|account|statement|balance|outstanding|how much do i owe|faktuur|rekening/,
+    text: (name) =>
+      `Hi ${name}, I can check your account / invoice balance.\n\nReply with the invoice number or client name and I will confirm the amount and status.`,
+    af: (name) =>
+      `Hi ${name}, ek kan die faktuur / rekening nagaan. Stuur die nommer of naam.`,
+  },
+  {
     priority: 78,
     label: 'ETA / how long',
     re: /how long|eta|when will it be ready|turnaround|how soon|hoe lank/,
@@ -160,6 +169,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, typical turnaround on *${device}* is same day to next day once we have parts and diagnose.\n\nWe will update you as soon as we open it. Reply if you need it urgently.`,
     af: (name) =>
       `Hi ${name}, gewoonlik dieselfde dag tot volgende dag. Ons laat weet.`,
+  },
+  {
+    priority: 77,
+    label: 'Parts ordered / ETA',
+    re: /parts ordered|part ordered|waiting for parts|when will the part|onderdele bestel|wag vir onderdele/,
+    text: (name, device) =>
+      `Hi ${name}, parts for *${device}* are ordered.\n\nWe will update you as soon as they arrive and we can finish the repair. Typical arrival is 1–3 days.`,
+    af: (name) =>
+      `Hi ${name}, onderdele is bestel. Ons laat weet sodra dit hier is.`,
   },
   {
     priority: 76,
@@ -205,6 +223,15 @@ const INBOUND_PATTERNS = [
       `Hi ${name}, sorry to hear that. Please reply with the job reference and what is still wrong.\n\nWe will check it again under warranty / good will at *${shop}*. Bring it in when you can.`,
     af: (name) =>
       `Hi ${name}, jammer om dit te hoor. Bring dit terug sodat ons dit weer kan kyk.`,
+  },
+  {
+    priority: 71,
+    label: 'Cancel / reschedule',
+    re: /cancel|reschedule|change time|another day|can.t make it|afstel|ander tyd/,
+    text: (name) =>
+      `Hi ${name}, no problem — we can cancel or reschedule.\n\nReply with a new preferred day and time and we will confirm.`,
+    af: (name) =>
+      `Hi ${name}, geen probleem. Stuur ’n nuwe dag en tyd.`,
   },
   {
     priority: 70,

@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext'
 import { PageFade } from '../components/ui'
 import { suggestInboundReplies, openWhatsApp } from '../lib/whatsappResponder'
 import { toWaNumber } from '../lib/share'
+import { sendWhatsAppText, hasCloudCredentials } from '../lib/whatsapp'
 import Sync from '../lib/sync'
 
 function extractPhone(text) {
@@ -23,6 +24,7 @@ export default function Inbox() {
   const [jobId, setJobId] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [busy, setBusy] = useState(false)
+  const [cloudOk, setCloudOk] = useState(false)
 
   const client = useMemo(
     () => clients.find((c) => c.id === clientId) || null,
@@ -35,6 +37,10 @@ export default function Inbox() {
   )
 
   const phone = client?.phone || client?.mobile || ''
+
+  useEffect(() => {
+    hasCloudCredentials().then(setCloudOk).catch(() => setCloudOk(false))
+  }, [])
 
   // Auto-match client from phone number in the pasted message
   useEffect(() => {
@@ -127,13 +133,33 @@ export default function Inbox() {
     }
   }
 
+  const sendCloud = async (text) => {
+    const to = phone || extractPhone(message)
+    if (!to) return toast?.('No phone number — select client or include one in the message', 'error')
+    if (!text) return toast?.('Empty reply', 'error')
+    setBusy(true)
+    try {
+      const r = await sendWhatsAppText(to, text)
+      toast?.(
+        r.mode === 'cloud' || r.mode === 'cloud-proxy'
+          ? 'Sent via WhatsApp Cloud API'
+          : r.note || 'Opened WhatsApp (Cloud not configured or fallback)',
+        r.mode === 'cloud' || r.mode === 'cloud-proxy' ? 'success' : 'info',
+      )
+    } catch (e) {
+      toast?.(e?.message || 'Send failed', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <PageFade>
       <div className="page-header">
         <div>
           <h1>WhatsApp inbox</h1>
           <p className="subtitle">
-            Paste inbound client message · AI Smart Suggest (cloud) or keyword patterns (EN + AF) · open wa.me
+            Paste inbound client message · AI Smart Suggest (cloud) or keyword patterns (EN + AF) · send via Cloud API or open wa.me
           </p>
         </div>
       </div>
@@ -193,11 +219,10 @@ export default function Inbox() {
             Clear
           </button>
         </div>
-        {!Sync.isLoggedIn() && (
-          <div className="muted" style={{ fontSize: 12 }}>
-            Sign in to cloud for AI replies. Patterns work offline.
-          </div>
-        )}
+        <div className="muted" style={{ fontSize: 12 }}>
+          Cloud API: {cloudOk ? 'credentials ready — Send Cloud available' : 'not configured (wa.me fallback)'}.
+          {!Sync.isLoggedIn() && ' Sign in for AI replies. Patterns work offline.'}
+        </div>
       </div>
 
       {suggestions.length > 0 && (
@@ -209,13 +234,23 @@ export default function Inbox() {
                 <strong>{s.label}{s.isAI ? ' · cloud' : ''}</strong>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {phone && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => openWhatsApp(phone, s.text)}
-                    >
-                      Open WhatsApp
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={busy}
+                        onClick={() => sendCloud(s.text)}
+                      >
+                        Send Cloud
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => openWhatsApp(phone, s.text)}
+                      >
+                        Open wa.me
+                      </button>
+                    </>
                   )}
                   {s.af && phone && (
                     <button
@@ -272,7 +307,7 @@ export default function Inbox() {
 
       {!suggestions.length && (
         <div className="card muted" style={{ fontSize: 13 }}>
-          Paste a message and hit Smart Suggest. AI (when signed in) produces a polished desk reply; patterns cover water damage, FRP, screens, batteries, data recovery, software, warranty, quotes, payments, collections, hours, and more. Best match first. Phone numbers in the message can auto-select a client.
+          Paste a message and hit Smart Suggest. AI (when signed in) produces a polished desk reply; patterns cover water damage, FRP, screens, batteries, data recovery, software, warranty, quotes, payments, collections, hours, invoice queries, parts ETA, and more. Best match first. Phone numbers in the message can auto-select a client. Send Cloud uses Meta Cloud API when configured.
         </div>
       )}
     </PageFade>
