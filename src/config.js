@@ -1,7 +1,7 @@
-export const APP_VERSION = '6.88.0'
+export const APP_VERSION = '6.89.0'
 export const APP_NAME = 'SA Invoice Pro'
 export const APP_COPYRIGHT = '© SA Invoice Pro. All rights reserved.'
-export const APP_CODENAME = '6.88.0 · WA Inbox Cloud send + invoice/parts/cancel patterns'
+export const APP_CODENAME = '6.89.0 · WA Inbox create job from message'
 export const OLIVE_REPO = 'https://github.com/dexter187gold/olive-yellow-reef-quartz'
 
 export const DEFAULT_VAT_RATE = 0.15

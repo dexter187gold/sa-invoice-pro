@@ -5,6 +5,8 @@ import { suggestInboundReplies, openWhatsApp } from '../lib/whatsappResponder'
 import { toWaNumber } from '../lib/share'
 import { sendWhatsAppText, hasCloudCredentials } from '../lib/whatsapp'
 import Sync from '../lib/sync'
+import * as db from '../lib/db'
+import { STORES } from '../lib/db'
 
 function extractPhone(text) {
   if (!text) return ''
@@ -18,7 +20,7 @@ function extractPhone(text) {
 }
 
 export default function Inbox() {
-  const { clients = [], tickets = [], company, toast } = useApp()
+  const { clients = [], tickets = [], company, toast, refresh } = useApp()
   const [message, setMessage] = useState('')
   const [clientId, setClientId] = useState('')
   const [jobId, setJobId] = useState('')
@@ -153,13 +155,43 @@ export default function Inbox() {
     }
   }
 
+  const createJobFromMessage = async () => {
+    if (!message.trim()) {
+      toast?.('Paste a client message first', 'info')
+      return
+    }
+    setBusy(true)
+    try {
+      const short = message.trim().replace(/\s+/g, ' ').slice(0, 72)
+      const title = short.length < message.trim().length ? `${short}…` : short || 'WhatsApp enquiry'
+      const payload = {
+        title,
+        clientId: client?.id || '',
+        status: 'open',
+        priority: 'normal',
+        notes: `From WhatsApp Inbox:\n\n${message.trim()}`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        statusHistory: [{ status: 'open', at: new Date().toISOString(), note: 'Created from WhatsApp message' }],
+      }
+      const added = await db.add(STORES.tickets, payload)
+      await refresh?.()
+      toast?.('Job card created from message', 'success')
+      if (added?.id) setJobId(added.id)
+    } catch (e) {
+      toast?.(e?.message || 'Could not create job', 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <PageFade>
       <div className="page-header">
         <div>
           <h1>WhatsApp inbox</h1>
           <p className="subtitle">
-            Paste inbound client message · AI Smart Suggest (cloud) or keyword patterns (EN + AF) · send via Cloud API or open wa.me
+            Paste inbound client message · AI Smart Suggest (cloud) or keyword patterns (EN + AF) · send via Cloud API or open wa.me · create job card
           </p>
         </div>
       </div>
@@ -207,6 +239,9 @@ export default function Inbox() {
           </button>
           <button type="button" className="btn btn-outline" disabled={busy} onClick={generatePatterns}>
             Patterns only
+          </button>
+          <button type="button" className="btn btn-outline" disabled={busy || !message.trim()} onClick={createJobFromMessage}>
+            Create job from message
           </button>
           <button
             type="button"
@@ -307,7 +342,7 @@ export default function Inbox() {
 
       {!suggestions.length && (
         <div className="card muted" style={{ fontSize: 13 }}>
-          Paste a message and hit Smart Suggest. AI (when signed in) produces a polished desk reply; patterns cover water damage, FRP, screens, batteries, data recovery, software, warranty, quotes, payments, collections, hours, invoice queries, parts ETA, and more. Best match first. Phone numbers in the message can auto-select a client. Send Cloud uses Meta Cloud API when configured.
+          Paste a message and hit Smart Suggest. AI (when signed in) produces a polished desk reply; patterns cover water damage, FRP, screens, batteries, data recovery, software, warranty, quotes, payments, collections, hours, invoice queries, parts ETA, and more. Best match first. Phone numbers in the message can auto-select a client. Send Cloud uses Meta Cloud API when configured. Create job turns the message into an open job card.
         </div>
       )}
     </PageFade>
