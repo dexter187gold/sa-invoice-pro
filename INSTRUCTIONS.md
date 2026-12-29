@@ -8,7 +8,7 @@
 **Sync server:** https://saip-sync.onrender.com  
 **License server:** https://sa-invoice-license.onrender.com  
 **Frontend:** Cloudflare Pages / Workers (static Vite `dist/`)  
-**Current version:** 6.88.0 (WA Inbox Cloud send + extra patterns)
+**Current version:** 6.89.0 (WA Inbox create job from message)
 
 ---
 
@@ -54,8 +54,9 @@ Offline: SPA queues decisions in `localStorage` (`saip_portal_decisions_v1`); Qu
 
 ## Current priority slice
 
-**WhatsApp-first desk (6.88.0)**
+**WhatsApp-first desk (6.89.0)**
 - Inbox Smart Suggest (AI + patterns) + one-tap Cloud API send from suggestions.
+- One-tap **Create job from message** (client linked, message in notes).
 - Next: Cloud API two-way (webhook inbound → Inbox), bank CSV match UX depth, P4 portal approve-quote polish, Playwright coverage.
 
 **Professional payments foundation**
@@ -90,4 +91,4 @@ Grok does not store passwords; ask owner to set secrets in host dashboards.
 
 ---
 
-*Last updated 2026-12-28 — 6.88.0 WA Inbox Cloud send.*
+*Last updated 2026-12-29 — 6.89.0 WA Inbox create job from message.*
