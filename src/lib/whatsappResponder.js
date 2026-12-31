@@ -355,3 +355,6 @@ export function jobStatusReply({ job, client, company, status } = {}) {
   const st = String(status || job?.status || 'in progress').replace(/_/g, ' ')
   return `Hi ${name}, update from *${shop}* on your *${device}*:\n\nStatus: *${st}*\nRef: ${job?.number || job?.id || '—'}\n\nReply on this chat if you have questions.`
 }
+
+/** Backwards-compatible name used by the enhanced responder module. */
+export const suggestReplies = suggestInboundReplies
