@@ -22,7 +22,7 @@ import { readUiLayout } from '../lib/uiLayout'
 import WorkspaceLockScreen from './WorkspaceLockScreen'
 
 export default function Shell({ children, sections: sectionsProp }) {
-  const { user, online, lock, logout, syncNow, toast, locked, unlock, unlockWithBiometric } = useApp() || {}
+  const { user, company, online, lock, logout, syncNow, toast, locked, unlock, unlockWithBiometric } = useApp() || {}
   const nav = useNavigate()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -222,7 +222,7 @@ export default function Shell({ children, sections: sectionsProp }) {
         </main>
       </div>
 
-      {useBottom ? <OrbNavigation accessStatus={accessStatus} isOwner={!!(user?.isOwner || user?.role === 'owner' || user?.role === 'Owner')} navigationStyle={navPrefs.navigationStyle || 'command-hub'} /> : null}
+      {useBottom ? <OrbNavigation accessStatus={accessStatus} isOwner={!!(user?.isOwner || user?.role === 'owner' || user?.role === 'Owner')} businessTypeId={company?.businessType} navigationStyle={navPrefs.navigationStyle || 'command-hub'} /> : null}
 
       <DonateFab />
     </>
